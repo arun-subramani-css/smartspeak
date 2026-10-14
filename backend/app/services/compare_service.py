@@ -69,6 +69,7 @@ def build_metric_snapshot(session_doc: Dict[str, Any]) -> SessionMetricSnapshot:
         long_pause_count=len(pauses),
         longest_pause=longest_pause,
         duration_seconds=_f(wpm_data.get("total_speaking_duration_seconds")),
+        confidence=_f(fusion.get("ml_confidence_score")),
         focus_goal=fusion.get("focus_goal"),
     )
 
@@ -78,13 +79,20 @@ _METRIC_DEFS = {
     "smartspeak_index": ("", True, False),
     "eye_contact": ("%", True, False),
     "posture": ("%", True, False),
+    "gesture_active": ("%", True, False),
     "head_movement": ("%", True, False),
+    "confidence": ("%", True, False),
     "wpm": (" WPM", False, True),  # band: closer to 130-160 is better
     "filler_ratio": ("%", False, False),
     "repetition_count": ("", False, False),
     "long_pause_count": ("", False, False),
     "longest_pause": ("s", False, False),
 }
+
+
+def metric_unit(metric: str) -> str:
+    """Unit string for a known metric ("" when dimensionless)."""
+    return _METRIC_DEFS.get(metric, ("", True, False))[0]
 
 
 def build_metric_delta(

@@ -173,8 +173,8 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
         {phase === 'idle' && (
           <>
             <div style={{
-              width: 56, height: 56, borderRadius: '50%', background: 'var(--primary-purple-light)',
-              color: 'var(--primary-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-light)',
+              color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 14px',
             }}>
               <Video size={26} />
@@ -184,7 +184,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
               Record yourself speaking straight from your browser — no file juggling.
               Your take goes through the same analysis pipeline as an upload.
             </p>
-            <button className="btn-purple" onClick={startCamera}>
+            <button className="btn-primary" onClick={startCamera}>
               <Radio size={17} />
               <span>Start camera &amp; record</span>
             </button>
@@ -219,7 +219,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', maxWidth: 480, margin: '0 auto 16px' }}>
               Nothing is uploaded until you stop the recording — and your video never leaves your machine.
             </p>
-            <button className="btn-purple" onClick={startCamera}>
+            <button className="btn-primary" onClick={startCamera}>
               <Radio size={17} />
               <span>Try again</span>
             </button>
@@ -238,7 +238,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
               {errorMsg}
             </p>
-            <button className="btn-purple" onClick={startCamera}>
+            <button className="btn-primary" onClick={startCamera}>
               <Radio size={17} />
               <span>Try again</span>
             </button>
@@ -282,13 +282,13 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
       <div style={{ display: 'flex', gap: 10, marginTop: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
         {!recording ? (
-          <button className="btn-purple" onClick={startRecording}>
+          <button className="btn-primary" onClick={startRecording}>
             <Radio size={17} />
             <span>Start recording</span>
           </button>
         ) : (
           <button
-            className="btn-purple"
+            className="btn-primary"
             onClick={stopRecording}
             style={{ background: '#dc2626' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = '#b91c1c'; }}

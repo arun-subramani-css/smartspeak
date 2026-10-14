@@ -63,6 +63,17 @@ class SpeechAnalysisResult(BaseModel):
     repetitions: list[RepetitionItem] = []
     analyzed_at: datetime
     average_transcription_confidence: float | None = None
+    # Threshold actually used when this analysis was computed (seconds).
+    # Additive: legacy stored documents read as None and the UI falls back
+    # to generic wording instead of guessing a number.
+    long_pause_threshold_seconds: float | None = None
+    # WPM window geometry actually used (seconds). None on legacy documents.
+    wpm_window_seconds: float | None = None
+    wpm_window_step_seconds: float | None = None
+    # Filler vocabulary and STT engine actually used for this analysis.
+    # Additive: legacy documents read as None/empty.
+    filler_vocabulary: list[str] = []
+    whisper_model: str | None = None
 
 
 # --- Visual Analysis Models ---
@@ -118,9 +129,19 @@ class GestureData(BaseModel):
 
 
 class HeadMovementData(BaseModel):
-    head_movement_score: float
+    # None = no reliable landmark-derived head pose for this session; the UI
+    # must show "unavailable" instead of a fabricated 100%. Only landmark
+    # (FaceMesh solvePnP) pose produces a score; Haar face-box position
+    # proxies are recorded in position_frame_count but never scored.
+    head_movement_score: float | None = None
     excessive_movement_timestamps: list[float] = []
     excessive_movement_count: int = 0
+    # Provenance / coverage (additive fields — existing stored documents
+    # simply lack them and read as the defaults below).
+    measurement_source: str = "unknown"  # "landmarks" | "position_proxy" | "insufficient_landmarks" | "none"
+    landmark_frame_count: int = 0
+    position_frame_count: int = 0
+    pose_coverage_pct: float | None = None
 
 
 class VisualAnalysisResult(BaseModel):
@@ -129,6 +150,13 @@ class VisualAnalysisResult(BaseModel):
     gesture: GestureData
     head_movement: HeadMovementData
     analyzed_at: datetime
+    # Actual sampling geometry used for this analysis (additive: legacy
+    # stored documents read as None and the UI shows generic wording).
+    # face/head pass samples the raw video at EYE_CONTACT_SAMPLING_FPS;
+    # posture/gesture/confidence run on the extracted-frame stream at
+    # FRAME_SAMPLE_RATE_FPS.
+    face_sampling_fps: float | None = None
+    body_sampling_fps: float | None = None
 
 
 class ConfidenceAnalysisResult(BaseModel):
@@ -136,6 +164,13 @@ class ConfidenceAnalysisResult(BaseModel):
     label_distribution: str
     frames_analyzed: int
     frames_skipped: int
+    # Framing-reliability inputs (recorded from MediaPipe landmark
+    # visibility). Absent (None) on sessions analyzed before gating shipped;
+    # gating only evaluates when at least one value is present so historical
+    # scores are never silently changed.
+    wrist_visibility_mean: float | None = None
+    wrist_visible_frame_pct: float | None = None  # % of frames with both wrists > 0.3
+    hip_visibility_mean: float | None = None
 
 
 class ConfidenceAnalysisResponse(BaseModel):
@@ -185,6 +220,8 @@ class SessionMetricSnapshot(BaseModel):
     long_pause_count: int | None = None
     longest_pause: float | None = None
     duration_seconds: float | None = None
+    # ML delivery-confidence score (0-100) when gated in; None otherwise.
+    confidence: float | None = None
     focus_goal: str | None = None
 
 
@@ -264,6 +301,11 @@ class FusionReportResult(BaseModel):
     # AI-suggested fluent rewrites of flagged speech segments (fillers,
     # repetitions). Empty when the rewrite model is unavailable or disabled.
     rewrites: list[RewriteItem] = []
+    # Traceable, server-computed explanation of how every displayed score was
+    # derived (weights, sub-scores, inputs, formulas, gating, grade mapping).
+    # Produced by fusion_engine.compute_composite_scores — the frontend only
+    # renders it, so there is exactly one scoring implementation.
+    score_breakdown: dict = {}
     analyzed_at: datetime
 
 
@@ -288,6 +330,14 @@ class SessionDocument(SessionBase):
     visual_analysis: VisualAnalysisResult | None = None
     confidence_analysis: ConfidenceAnalysisResult | None = None
     fusion_report: FusionReportResult | None = None
+    # Person-profile scoping: which profile owns this session. Set at upload
+    # time (Unassigned when the client sends none) and by the profile
+    # migration for legacy documents.
+    profile_id: str | None = None
+    # True once retention has removed this session's media files. All
+    # analytics (speech/visual/fusion, metrics, trends) are preserved; only
+    # audio/video/frame files are gone.
+    media_deleted: bool = False
 
 
 # --- Response Models ---
@@ -321,6 +371,7 @@ class StatusResponse(BaseModel):
     has_speech_analysis: bool = False
     has_visual_analysis: bool = False
     has_fusion_report: bool = False
+    media_deleted: bool = False
     progress_stage: str | None = None
     speech_progress: StageProgress | None = None
     visual_progress: StageProgress | None = None
@@ -342,4 +393,7 @@ class FusionReportResponse(BaseModel):
     session_id: str
     status: SessionStatus
     fusion_report: FusionReportResult
+    # True when AI rewrites are still being generated in the background for
+    # this report (they run off the GET path). Clients may poll until false.
+    rewrites_pending: bool = False
 

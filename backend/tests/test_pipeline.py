@@ -17,16 +17,42 @@ from app.models.session import SessionStatus
 
 
 class MockMongoDBCollection:
+    """Schema-agnostic in-memory stand-in for the local document store:
+    keyed by session_id or profile_id depending on the document, so profile
+    documents (created by the profile service during upload) work too."""
     def __init__(self):
         self.docs = {}
 
+    @staticmethod
+    def _key(doc):
+        return doc.get("session_id") or doc.get("profile_id")
+
     async def insert_one(self, doc):
-        self.docs[doc["session_id"]] = doc
-        return MagicMock(inserted_id=doc["session_id"])
+        key = self._key(doc)
+        self.docs[key] = doc
+        return MagicMock(inserted_id=key)
 
     async def find_one(self, query):
-        session_id = query.get("session_id")
-        return self.docs.get(session_id)
+        if "session_id" in query:
+            return self.docs.get(query["session_id"])
+        # Non-session queries (e.g. profile name lookups): equality match.
+        for doc in self.docs.values():
+            if all(doc.get(k) == v for k, v in query.items()):
+                return doc
+        return None
+
+    def find(self, query=None):
+        q = query or {}
+        matched = [
+            d.copy() for d in self.docs.values()
+            if all(d.get(k) == v for k, v in q.items())
+        ]
+
+        class _Cursor:
+            async def to_list(self, length=None):
+                return matched[:length] if length else matched
+
+        return _Cursor()
 
     async def update_one(self, query, update):
         session_id = query.get("session_id")

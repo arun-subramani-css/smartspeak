@@ -27,8 +27,8 @@ function MiniSparkline({ curve }) {
   const peakX = pad + (peakIdx * (w - 2 * pad)) / (curve.length - 1);
   return (
     <svg width={w} height={h} style={{ flexShrink: 0 }} aria-hidden="true">
-      <polyline points={pts} fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={peakX} cy={pad + 2} r="3" fill="#7c3aed" />
+      <polyline points={pts} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={peakX} cy={pad + 2} r="3" fill="#1d4ed8" />
     </svg>
   );
 }
@@ -43,7 +43,7 @@ export function DeliveryDynamics({ fusionReport }) {
     <div className="pro-card print-break-avoid animate-fade-in" style={{ marginBottom: 24 }}>
       <div className="pro-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Activity size={18} color="var(--primary-purple)" />
+          <Activity size={18} color="var(--accent)" />
           <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Delivery Dynamics</h3>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             how your delivery moves over time — not just what it averaged

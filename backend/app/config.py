@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     POSTURE_SPINE_ANGLE_THRESHOLD: float = 15.0
     GESTURE_TOO_FEW_THRESHOLD_PCT: float = 15.0
     GESTURE_TOO_MANY_THRESHOLD_PCT: float = 60.0
+    # Legacy per-sample angle threshold; retained for config compatibility.
+    # The velocity-based detector (below) replaced it because raw 15 deg
+    # jumps between 2.5 fps samples flagged natural glances as "rapid".
     HEAD_MOVEMENT_ANGLE_THRESHOLD: float = 15.0
 
     # Baseline-relative eye-contact calibration. Absolute solvePnP head angles
@@ -80,13 +83,28 @@ class Settings(BaseSettings):
     EYE_CONTACT_YAW_TOLERANCE_DEG: float = 8.0          # deviation from baseline counted as looking away
     EYE_CONTACT_PITCH_DOWN_TOLERANCE_DEG: float = 10.0  # deviation below baseline counted as looking down
 
-    # Head-movement scoring: raw per-sample angle deltas over-flag natural
-    # motion at 2.5 fps sampling (any glance between samples looks like a 15 deg
-    # jump). When enabled, the pose series is median-smoothed and triggers are
-    # based on angular velocity (deg/second) between consecutive samples.
+    # Head-movement scoring (see app/services/head_movement.py for the full
+    # design). A sample is flagged when angular velocity between consecutive
+    # LANDMARK samples exceeds the threshold; consecutive flagged samples are
+    # merged into one event. A single-sample landmark spike (pose returns to
+    # its previous value by the next sample) is rejected. The old 5-sample
+    # median smoothing was removed: it erased the sub-2-second transients that
+    # rapid head movement actually is. The 45 deg/s threshold is unchanged.
     HEAD_MOVEMENT_USE_VELOCITY: bool = True
-    HEAD_MOVEMENT_SMOOTHING_WINDOW: int = 5             # samples (~2s at 2.5 fps)
     HEAD_MOVEMENT_VELOCITY_THRESHOLD_DEG_S: float = 45.0
+    HEAD_MOVEMENT_EVENT_MERGE_SECONDS: float = 1.0       # flags closer than this = one event
+    HEAD_MOVEMENT_SPIKE_REJECT_NET_DEG: float = 8.0      # net 2-sample displacement below this = landmark spike
+    # Provenance gate: a numeric score requires enough landmark-derived pose
+    # samples and enough coverage of the sampled frames. Below either, the
+    # score is null ("unavailable") rather than a fabricated 100%.
+    HEAD_MOVEMENT_MIN_LANDMARK_SAMPLES: int = 8
+    HEAD_MOVEMENT_MIN_COVERAGE_PCT: float = 10.0
+    # FaceMesh crop-upscale retry: when MediaPipe FaceDetection/FaceMesh miss
+    # (motion blur, tiny face in portrait 4K), crop the Haar face box with a
+    # margin, upscale, and run FaceMesh on the crop. Landmarks are mapped back
+    # to processed-frame coordinates before solvePnP.
+    FACE_CROP_MARGIN_RATIO: float = 0.75
+    FACE_CROP_UPSCALE_SIZE: int = 480
 
     # Use the trained posture classifier (models/posture_model.pkl) instead of
     # fixed shoulder/spine angle thresholds. Falls back to thresholds when the

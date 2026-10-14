@@ -391,6 +391,304 @@ def detect_mistakes(
     return mistakes
 
 
+def _confidence_reliability(confidence_analysis: Dict[str, Any]) -> tuple:
+    """Approved confidence-gating criteria (framing reliability).
+
+    Returns (reliable, reason):
+      - (None, None): the session has no framing-visibility stats (analyzed
+        before gating shipped) → gate is not evaluable and historical
+        behavior is preserved (confidence counts toward the index).
+      - (False, reason): wrist visibility mean < 0.60 OR fewer than 70% of
+        frames show both wrists above 0.3 → confidence is excluded from the
+        index and its weight is proportionally re-weighted (the existing
+        missing-data mechanism).
+      - (True, None): stats present and within criteria.
+    """
+    mean_wr = confidence_analysis.get("wrist_visibility_mean")
+    pct = confidence_analysis.get("wrist_visible_frame_pct")
+    if mean_wr is None and pct is None:
+        return None, None
+    reasons = []
+    if mean_wr is not None and float(mean_wr) < 0.60:
+        reasons.append(f"mean wrist visibility {float(mean_wr):.2f} is below 0.60")
+    if pct is not None and float(pct) < 70.0:
+        reasons.append(f"only {float(pct):.0f}% of frames show both wrists above 0.3")
+    if reasons:
+        return False, "; ".join(reasons)
+    return True, None
+
+
+# Grade boundaries exposed in the score breakdown (single source of truth
+# with the mapping below).
+GRADE_THRESHOLDS = [
+    {"grade": "Executive", "min": 85.0},
+    {"grade": "Polished", "min": 70.0},
+    {"grade": "Competent", "min": 50.0},
+    {"grade": "Needs Practice", "min": 0.0},
+]
+
+_COMPONENT_LABELS = {
+    "verbal": "Verbal Score",
+    "non_verbal": "Non-Verbal Score",
+    "ml_confidence": "ML Confidence Score",
+}
+
+
+def _build_score_breakdown(
+    *,
+    speech_analysis: Optional[Dict[str, Any]],
+    visual_analysis: Optional[Dict[str, Any]],
+    confidence_analysis: Optional[Dict[str, Any]],
+    verbal_inputs: Optional[Dict[str, Any]],
+    non_verbal_inputs: Optional[Dict[str, Any]],
+    verbal_score: Optional[float],
+    non_verbal_score: Optional[float],
+    ml_confidence_score: Optional[float],
+    raw_conf: Optional[float],
+    confidence_reliable: Optional[bool],
+    confidence_gate_reason: Optional[str],
+    components: List[tuple],
+    total_weight: float,
+    composite_index: float,
+    grade: str,
+) -> Dict[str, Any]:
+    """Build the server-side "How is this calculated?" payload.
+
+    Purely descriptive: every number here is either produced by this same
+    computation (weights, sub-scores, index, grade) or read verbatim from the
+    stored analyses (inputs). The frontend renders it as-is — no second
+    scoring formula exists in the UI.
+    """
+    breakdown: Dict[str, Any] = {
+        "note": (
+            "Sub-scores are rounded for display; the reported scores and index "
+            "are computed from the unrounded values."
+        )
+    }
+
+    # --- Verbal (40%) ---
+    if speech_analysis is not None and verbal_inputs is not None:
+        breakdown["verbal"] = {
+            "available": True,
+            "weight": 0.40,
+            "value": verbal_score,
+            "aggregation": "Verbal = 0.40×Filler + 0.30×WPM + 0.30×Pause",
+            "sub_scores": [
+                {
+                    "key": "filler",
+                    "label": "Filler ratio",
+                    "weight": 0.40,
+                    "score": verbal_inputs["filler_sub_score"],
+                    "inputs": {
+                        "filler_word_count": verbal_inputs["filler_count"],
+                        "total_words": verbal_inputs["total_words"],
+                        "filler_ratio": verbal_inputs["filler_ratio"],
+                    },
+                    "formula": "max(0, 100 − filler_ratio × 300), filler_ratio = filler_count / total_words",
+                },
+                {
+                    "key": "wpm",
+                    "label": "WPM pacing",
+                    "weight": 0.30,
+                    "score": verbal_inputs["wpm_sub_score"],
+                    "inputs": {
+                        "overall_wpm": verbal_inputs["overall_wpm"],
+                        "target_band": verbal_inputs["wpm_target_band"],
+                    },
+                    "formula": "100 when 130 ≤ WPM ≤ 160; otherwise max(0, 100 − 1.5 × WPM distance outside the band)",
+                },
+                {
+                    "key": "pause",
+                    "label": "Pause & repetition",
+                    "weight": 0.30,
+                    "score": verbal_inputs["pause_sub_score"],
+                    "inputs": {
+                        "pause_deduction": verbal_inputs["pause_deduction"],
+                        "repetition_penalty": verbal_inputs["repetition_penalty"],
+                    },
+                    "formula": "100 − Σ pause deductions (5s→5, 4–6s→10, ≥6s→15) − 5 × repetition_count",
+                },
+            ],
+        }
+    else:
+        breakdown["verbal"] = {
+            "available": False,
+            "weight": 0.40,
+            "value": None,
+            "reason": "Speech analysis is missing for this session; its weight is re-distributed.",
+        }
+
+    # --- Non-Verbal (40%) ---
+    if visual_analysis is not None and non_verbal_inputs is not None:
+        posture_used = non_verbal_inputs.get("posture_weight_mode") == "standard"
+        head_used = non_verbal_inputs.get("head_weight_mode") == "standard"
+        missing_nv = []
+        if not posture_used:
+            missing_nv.append("posture")
+        if not head_used:
+            missing_nv.append("head movement")
+        terms = ["0.35×Eye"]
+        if posture_used:
+            terms.append("0.30×Posture")
+        terms.append("0.20×Gesture")
+        if head_used:
+            terms.append("0.15×Head")
+        divisor = non_verbal_inputs.get("non_verbal_weight_divisor", 1.0)
+        breakdown["non_verbal"] = {
+            "available": True,
+            "weight": 0.40,
+            "value": non_verbal_score,
+            "aggregation": (
+                "Non-Verbal = 0.35×Eye + 0.30×Posture + 0.20×Gesture + 0.15×Head"
+                if not missing_nv else
+                f"Non-Verbal = ({' + '.join(terms)}) / {divisor} "
+                f"({' + '.join(missing_nv)} missing — weight redistributed proportionally)"
+            ),
+            "sub_scores": [
+                {
+                    "key": "eye_contact",
+                    "label": "Eye contact",
+                    "weight": 0.35,
+                    "score": non_verbal_inputs["eye_contact_percentage"],
+                    "inputs": {"eye_contact_percentage": non_verbal_inputs["eye_contact_percentage"]},
+                    "formula": "eye_contact_percentage clipped to [0, 100]",
+                },
+                {
+                    "key": "posture",
+                    "label": "Posture",
+                    "weight": 0.30 if posture_used else 0.0,
+                    "score": non_verbal_inputs["posture_score"],
+                    "inputs": {
+                        "posture_score": non_verbal_inputs["posture_score"],
+                        "mode": non_verbal_inputs["posture_weight_mode"],
+                    },
+                    "formula": (
+                        "posture_score from analyzed frames, clipped to [0, 100]"
+                        if posture_used else
+                        "excluded — no posture frames analyzed; weight redistributed"
+                    ),
+                },
+                {
+                    "key": "gesture",
+                    "label": "Gesture usage",
+                    "weight": 0.20,
+                    "score": non_verbal_inputs["gesture_sub_score"],
+                    "inputs": {"classification": non_verbal_inputs["gesture_classification"]},
+                    "formula": "average → 100, too_few → 60, too_many → 65 (else 80)",
+                },
+                {
+                    "key": "head_movement",
+                    "label": "Head movement",
+                    "weight": 0.15 if head_used else 0.0,
+                    "score": non_verbal_inputs["head_movement_score"],
+                    "inputs": {
+                        "head_movement_score": non_verbal_inputs["head_movement_score"],
+                        "mode": non_verbal_inputs.get("head_weight_mode", "standard"),
+                    },
+                    "formula": (
+                        "head_movement_score clipped to [0, 100]"
+                        if head_used else
+                        "excluded — no reliable landmark head pose; weight redistributed"
+                    ),
+                },
+            ],
+        }
+    else:
+        breakdown["non_verbal"] = {
+            "available": False,
+            "weight": 0.40,
+            "value": None,
+            "reason": "Visual analysis is missing for this session; its weight is re-distributed.",
+        }
+
+    # --- ML Confidence (20%, gating-approved) ---
+    conf_inputs: Dict[str, Any] = {}
+    if confidence_analysis is not None:
+        conf_inputs = {
+            "confidence_score": raw_conf,
+            "label_distribution": confidence_analysis.get("label_distribution"),
+            "frames_analyzed": confidence_analysis.get("frames_analyzed"),
+            "wrist_visibility_mean": confidence_analysis.get("wrist_visibility_mean"),
+            "wrist_visible_frame_pct": confidence_analysis.get("wrist_visible_frame_pct"),
+            "hip_visibility_mean": confidence_analysis.get("hip_visibility_mean"),
+        }
+    included_conf = ml_confidence_score is not None
+    if confidence_reliable is False:
+        conf_status = "gated"
+        conf_reason = f"Confidence not reliable for this framing: {confidence_gate_reason}."
+    elif confidence_analysis is None or raw_conf is None:
+        conf_status = "missing"
+        conf_reason = "Confidence analysis is missing for this session; its weight is re-distributed."
+    elif confidence_reliable is None:
+        conf_status = "included"
+        conf_reason = (
+            "Framing-visibility stats not recorded for this session "
+            "(analyzed before reliability gating); confidence counts toward the index."
+        )
+    else:
+        conf_status = "included"
+        conf_reason = "Framing reliability within criteria (mean wrist visibility ≥ 0.60 and ≥ 70% of frames with both wrists > 0.3)."
+    breakdown["confidence"] = {
+        "available": confidence_analysis is not None and raw_conf is not None,
+        "included": included_conf,
+        "weight": 0.20,
+        "value": ml_confidence_score,
+        "raw_score": raw_conf,
+        "status": conf_status,
+        "reliable": confidence_reliable,
+        "reason": conf_reason,
+        "gating_criteria": (
+            "Exclude confidence when mean wrist visibility < 0.60 or fewer than "
+            "70% of frames show both wrists above 0.3; its 20% weight is "
+            "proportionally re-weighted across the remaining components."
+        ),
+        "formula": "score = clip(trained classifier confidence_score, 0, 100)",
+        "inputs": conf_inputs,
+    }
+
+    # --- Final weighted fusion ---
+    fusion_components = []
+    for key, weight, score in components:
+        included = score is not None
+        entry: Dict[str, Any] = {
+            "key": key,
+            "label": _COMPONENT_LABELS.get(key, key),
+            "weight": weight,
+            "included": included,
+            "score": score,
+            "effective_weight": round(weight / total_weight, 4)
+            if (included and total_weight > 0) else 0.0,
+        }
+        if not included:
+            if key == "ml_confidence" and confidence_reliable is False:
+                entry["excluded_reason"] = f"Gated out: {confidence_gate_reason}."
+            elif key == "ml_confidence" and (confidence_analysis is None or raw_conf is None):
+                entry["excluded_reason"] = "Confidence analysis missing for this session."
+            elif key == "verbal":
+                entry["excluded_reason"] = "Speech analysis missing for this session."
+            else:
+                entry["excluded_reason"] = "Visual analysis missing for this session."
+        fusion_components.append(entry)
+
+    breakdown["fusion"] = {
+        "components": fusion_components,
+        "total_weight": round(total_weight, 4),
+        "formula": "SmartSpeak Index = Σ(weight_i × score_i) / Σ(weight_i)",
+        "reweighted": any(not c["included"] for c in fusion_components),
+        "value": composite_index,
+    }
+
+    # --- Grade mapping ---
+    breakdown["grade"] = {
+        "value": composite_index,
+        "grade": grade,
+        "thresholds": GRADE_THRESHOLDS,
+        "mapping": "grade = first threshold whose minimum the index meets or exceeds",
+    }
+
+    return breakdown
+
+
 def compute_composite_scores(
     speech_analysis: Optional[Dict[str, Any]],
     visual_analysis: Optional[Dict[str, Any]],
@@ -422,10 +720,26 @@ def compute_composite_scores(
       Polished:  70.0 - 84.9
       Competent: 50.0 - 69.9
       Needs Practice: < 50.0
+
+    CONFIDENCE GATING (approved):
+      When the session records framing-visibility stats and they fail the
+      reliability criteria (mean wrist visibility < 0.60 or < 70% of frames
+      with both wrists > 0.3), the ML Confidence component is treated as
+      missing: it is excluded and its 20% weight is re-weighted across the
+      remaining components via the existing proportional mechanism. Sessions
+      without visibility stats keep historical behavior.
+
+    The returned dict additionally carries "score_breakdown": a fully
+    traceable, server-computed explanation (weights, inputs, formulas,
+    gating, grade mapping) rendered verbatim by the frontend's "How is this
+    calculated?" panel — there is exactly one scoring implementation.
     """
     verbal_score: Optional[float] = None
     non_verbal_score: Optional[float] = None
     ml_confidence_score: Optional[float] = None
+    # Exact sub-score inputs captured for the explainability breakdown.
+    verbal_inputs: Optional[Dict[str, Any]] = None
+    non_verbal_inputs: Optional[Dict[str, Any]] = None
 
     # --- 1. Verbal Delivery Sub-Score ---
     if speech_analysis is not None:
@@ -459,21 +773,41 @@ def compute_composite_scores(
         # C. Pause & Fluency Score (30% of Verbal)
         # Deduct 5 per minor pause (2-4s), 10 per medium pause (4-6s), 15 per long pause (>6s), 5 per repetition
         s_pause = 100.0
+        pause_deduction = 0.0
         for p in speech_analysis.get("long_pauses", []):
             dur = float(p.get("duration", 0.0))
             if dur >= 6.0:
-                s_pause -= 15.0
+                ded = 15.0
             elif dur >= 4.0:
-                s_pause -= 10.0
+                ded = 10.0
             elif dur >= 2.0:
-                s_pause -= 5.0
+                ded = 5.0
+            else:
+                ded = 0.0
+            pause_deduction += ded
+            s_pause -= ded
 
+        repetition_penalty = 0.0
         for r in speech_analysis.get("repetitions", []):
-            s_pause -= 5.0 * int(r.get("count", 1))
+            pen = 5.0 * int(r.get("count", 1))
+            repetition_penalty += pen
+            s_pause -= pen
 
         s_pause = max(0.0, s_pause)
 
         verbal_score = round(0.40 * s_filler + 0.30 * s_wpm + 0.30 * s_pause, 1)
+        verbal_inputs = {
+            "filler_count": filler_count,
+            "total_words": total_words,
+            "filler_ratio": round(filler_count / total_words, 4) if total_words else None,
+            "filler_sub_score": round(s_filler, 2),
+            "overall_wpm": round(wpm, 1),
+            "wpm_target_band": [130.0, 160.0],
+            "wpm_sub_score": round(s_wpm, 2),
+            "pause_deduction": round(pause_deduction, 1),
+            "repetition_penalty": round(repetition_penalty, 1),
+            "pause_sub_score": round(s_pause, 2),
+        }
 
     # --- 2. Non-Verbal Delivery Sub-Score ---
     if visual_analysis is not None:
@@ -485,8 +819,16 @@ def compute_composite_scores(
         s_eye = float(eye_data.get("eye_contact_percentage", 100.0))
         s_eye = min(100.0, max(0.0, s_eye))
 
-        s_head = float(head_data.get("head_movement_score", 100.0))
-        s_head = min(100.0, max(0.0, s_head))
+        # Head movement may be None when no reliable landmark pose was
+        # available (see app/services/head_movement.py). A missing score must
+        # never be read as a perfect 100: the 0.15 weight is redistributed
+        # over the remaining components instead.
+        raw_head = head_data.get("head_movement_score")
+        s_head: Optional[float]
+        if raw_head is None:
+            s_head = None
+        else:
+            s_head = min(100.0, max(0.0, float(raw_head)))
 
         # Gestures
         g_class = gesture_data.get("gesture_usage_classification", "average")
@@ -502,41 +844,66 @@ def compute_composite_scores(
         # Posture
         total_posture_frames = int(posture_data.get("total_frames_analyzed", 0))
         raw_posture_score = posture_data.get("posture_score")
-        
+        s_posture: Optional[float] = None
+
         if total_posture_frames > 0 and raw_posture_score is not None:
             s_posture = min(100.0, max(0.0, float(raw_posture_score)))
-            # Standard weights: Eye (35%), Posture (30%), Gesture (20%), Head (15%)
-            non_verbal_score = round(
-                0.35 * s_eye + 0.30 * s_posture + 0.20 * s_gesture + 0.15 * s_head, 1
-            )
-        else:
-            # Posture not detected / no frames: redistribute posture weight (30%) proportionally
-            # Total remaining = 0.35 + 0.20 + 0.15 = 0.70
-            non_verbal_score = round(
-                (0.35 * s_eye + 0.20 * s_gesture + 0.15 * s_head) / 0.70, 1
-            )
+
+        # Standard weights: Eye (35%), Posture (30%), Gesture (20%), Head (15%).
+        # Components without reliable data are excluded and the remaining
+        # weights renormalized over their sum — the same missing-data
+        # reweighting that already applied to posture now also applies to a
+        # null head score. When everything is present the divisor is 1.0 and
+        # the arithmetic is bit-for-bit the historical formula.
+        weighted = {
+            "eye": (0.35, s_eye),
+            "posture": (0.30, s_posture),
+            "gesture": (0.20, s_gesture),
+            "head": (0.15, s_head),
+        }
+        active = {k: (w, v) for k, (w, v) in weighted.items() if v is not None}
+        total_weight = sum(w for w, _ in active.values())
+        non_verbal_score = round(
+            sum(w * v for w, v in active.values()) / total_weight, 1
+        )
+        posture_weight_mode = "standard" if s_posture is not None else "redistributed"
+
+        non_verbal_inputs = {
+            "eye_contact_percentage": round(s_eye, 2),
+            "posture_score": round(s_posture, 2) if s_posture is not None else None,
+            "gesture_classification": g_class,
+            "gesture_sub_score": round(s_gesture, 2),
+            "head_movement_score": round(s_head, 2) if s_head is not None else None,
+            "posture_weight_mode": posture_weight_mode,
+            "head_weight_mode": "standard" if s_head is not None else "redistributed",
+            "non_verbal_weight_divisor": round(total_weight, 2),
+        }
 
     # --- 3. ML Confidence Sub-Score ---
+    confidence_reliable: Optional[bool] = None
+    confidence_gate_reason: Optional[str] = None
+    raw_conf: Optional[float] = None
     if confidence_analysis is not None:
         raw_conf = confidence_analysis.get("confidence_score")
         if raw_conf is not None:
-            ml_confidence_score = round(min(100.0, max(0.0, float(raw_conf))), 1)
+            confidence_reliable, confidence_gate_reason = _confidence_reliability(confidence_analysis)
+            if confidence_reliable is not False:
+                ml_confidence_score = round(min(100.0, max(0.0, float(raw_conf))), 1)
+            # Gated (False): ml_confidence_score stays None → excluded from the
+            # index below and its 0.20 weight is proportionally re-weighted.
 
     # --- 4. Composite SmartSpeak Index & Proportional Re-Weighting ---
     weights = []
     scores = []
-
-    if verbal_score is not None:
-        weights.append(0.40)
-        scores.append(verbal_score)
-
-    if non_verbal_score is not None:
-        weights.append(0.40)
-        scores.append(non_verbal_score)
-
-    if ml_confidence_score is not None:
-        weights.append(0.20)
-        scores.append(ml_confidence_score)
+    components = [
+        ("verbal", 0.40, verbal_score),
+        ("non_verbal", 0.40, non_verbal_score),
+        ("ml_confidence", 0.20, ml_confidence_score),
+    ]
+    for _key, _weight, _score in components:
+        if _score is not None:
+            weights.append(_weight)
+            scores.append(_score)
 
     total_weight = sum(weights)
     if total_weight > 0:
@@ -554,12 +921,31 @@ def compute_composite_scores(
     else:
         grade = "Needs Practice"
 
+    score_breakdown = _build_score_breakdown(
+        speech_analysis=speech_analysis,
+        visual_analysis=visual_analysis,
+        confidence_analysis=confidence_analysis,
+        verbal_inputs=verbal_inputs,
+        non_verbal_inputs=non_verbal_inputs,
+        verbal_score=verbal_score,
+        non_verbal_score=non_verbal_score,
+        ml_confidence_score=ml_confidence_score,
+        raw_conf=raw_conf,
+        confidence_reliable=confidence_reliable,
+        confidence_gate_reason=confidence_gate_reason,
+        components=components,
+        total_weight=total_weight,
+        composite_index=composite_index,
+        grade=grade,
+    )
+
     return {
         "smartspeak_index": composite_index,
         "grade": grade,
         "verbal_score": verbal_score if verbal_score is not None else 0.0,
         "non_verbal_score": non_verbal_score if non_verbal_score is not None else 0.0,
-        "ml_confidence_score": ml_confidence_score if ml_confidence_score is not None else 0.0
+        "ml_confidence_score": ml_confidence_score if ml_confidence_score is not None else 0.0,
+        "score_breakdown": score_breakdown,
     }
 
 
@@ -605,6 +991,12 @@ def correlate_speech_and_gestures(
         pauses_near = sum(
             1 for (ps, pe) in pause_spans if ps <= (e + window) and pe >= (s - window)
         )
+        # Pauses that actually OVERLAP this gesture segment (strict interior
+        # intersection — touching boundaries do not count as overlap). A
+        # gesture moment inside a detected pause can never be called fluent.
+        pause_overlaps = sum(
+            1 for (ps, pe) in pause_spans if min(e, pe) - max(s, ps) > 0.0
+        )
 
         if fillers_near >= 3:
             insights.append(MistakeItem(
@@ -617,12 +1009,13 @@ def correlate_speech_and_gestures(
                 severity="medium" if fillers_near >= 5 else "minor",
                 events=["gesture_active", "filler_words"],
             ))
-        elif pauses_near >= 2:
+        elif pauses_near >= 2 or pause_overlaps >= 1:
+            stall_count = max(pauses_near, pause_overlaps)
             insights.append(MistakeItem(
                 timestamp=round((s + e) / 2, 2),
                 category="compound",
                 description=(
-                    f"Hands emphasize while speech stalls: {pauses_near} long "
+                    f"Hands emphasize while speech stalls: {stall_count} long "
                     "pauses overlap this gesture segment"
                 ),
                 severity="minor",
@@ -648,19 +1041,29 @@ def pick_focus_goal(actions) -> Optional[str]:
     return actions[0].metric if actions else None
 
 
-async def get_previous_focus_goal(sessions_col, exclude_session_id: str) -> Optional[str]:
+async def get_previous_focus_goal(
+    sessions_col, exclude_session_id: str, profile_id: Optional[str] = None
+) -> Optional[str]:
     """
     Focus goal of the most recent other completed session, so a new report can
     show progress against the prior session's goal. Tolerates stores whose
     find().sort().limit() chain is unavailable.
+
+    profile_id scopes the lookup to the same person profile (person-data
+    isolation): the previous goal is never taken from another profile's
+    session. None keeps the legacy unscoped behavior for callers/sessions
+    without a profile.
     """
+    query: Dict[str, Any] = {
+        "session_id": {"$ne": exclude_session_id},
+        "status": SessionStatus.FUSION_COMPLETE,
+        "fusion_report.focus_goal": {"$ne": None},
+    }
+    if profile_id is not None:
+        query["profile_id"] = profile_id
     try:
         prior_cursor = (
-            sessions_col.find({
-                "session_id": {"$ne": exclude_session_id},
-                "status": SessionStatus.FUSION_COMPLETE,
-                "fusion_report.focus_goal": {"$ne": None},
-            })
+            sessions_col.find(query)
             .sort("upload_timestamp", -1)
             .limit(1)
         )
@@ -677,8 +1080,14 @@ def generate_fusion_report_sync(
     visual_analysis: Optional[Dict[str, Any]],
     confidence_analysis: Optional[Dict[str, Any]],
     previous_focus_goal: Optional[str] = None,
+    include_rewrites: bool = True,
 ) -> FusionReportResult:
-    """Synchronously creates the complete FusionReportResult."""
+    """Synchronously creates the complete FusionReportResult.
+
+    include_rewrites=False skips T5 rewrite generation (the GET path uses it
+    and hands rewrites to a background task instead); the background
+    pipeline keeps the default so behavior there is unchanged.
+    """
     mistakes = detect_mistakes(speech_analysis, visual_analysis)
     scores = compute_composite_scores(speech_analysis, visual_analysis, confidence_analysis)
     speech_gesture_correlation = correlate_speech_and_gestures(speech_analysis, visual_analysis)
@@ -690,10 +1099,11 @@ def generate_fusion_report_sync(
     # AI rewrites of flagged speech segments. Purely additive and failure-safe:
     # any problem here degrades to an empty list, never a failed report.
     rewrites = []
-    try:
-        rewrites = generate_rewrites(speech_analysis, mistakes)
-    except Exception as exc:
-        logger.warning(f"Rewrite generation failed; continuing without rewrites: {exc}")
+    if include_rewrites:
+        try:
+            rewrites = generate_rewrites(speech_analysis, mistakes)
+        except Exception as exc:
+            logger.warning(f"Rewrite generation failed; continuing without rewrites: {exc}")
 
     return FusionReportResult(
         mistakes=mistakes,
@@ -708,6 +1118,7 @@ def generate_fusion_report_sync(
         previous_focus_goal=previous_focus_goal,
         delivery_dynamics=delivery_dynamics,
         rewrites=rewrites,
+        score_breakdown=scores.get("score_breakdown", {}),
         analyzed_at=datetime.now(timezone.utc)
     )
 
@@ -731,8 +1142,10 @@ async def process_fusion_session(session_id: str) -> bool:
 
     try:
         # Look up the previous completed session's focus goal so the report can
-        # show progress against it.
-        previous_focus_goal = await get_previous_focus_goal(sessions_col, session_id)
+        # show progress against it — scoped to this session's person profile.
+        previous_focus_goal = await get_previous_focus_goal(
+            sessions_col, session_id, profile_id=session_doc.get("profile_id")
+        )
 
         # CPU-bound (scoring, and now T5 rewrite inference): MUST run off the
         # event loop or every concurrent request (status polling, video

@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.db.database import Database
 from app.middleware import RateLimiterMiddleware, SecurityHeadersMiddleware
-from app.routers import fusion, pairing, sessions, speech_analysis, upload, visual_analysis
+from app.routers import fusion, pairing, profiles, scoreboard, sessions, speech_analysis, upload, visual_analysis
 from app.services.retention import start_retention_scheduler, stop_retention_scheduler
 
 # Configure logging
@@ -46,6 +46,15 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Database startup initialization error: {e}")
         raise e
+
+    # Person-profile migration (idempotent): ensure the Unassigned profile
+    # exists and every legacy/dangling session points at a valid profile so
+    # profile-scoped queries never hide existing data.
+    try:
+        from app.services.profile_service import run_profile_migration
+        await run_profile_migration()
+    except Exception as e:
+        logger.error(f"Profile migration warning: {e}")
 
     # Start retention cleanup scheduler
     try:
@@ -128,6 +137,10 @@ app.mount("/data", StaticFiles(directory=str(settings.base_storage_path)), name=
 
 # Include API routers
 app.include_router(upload.router)
+# Person profiles: the scoping container for sessions, history and trends.
+app.include_router(profiles.router)
+# Scoreboard: ranked cross-profile aggregates (names + numbers only).
+app.include_router(scoreboard.router)
 # Phone-camera pairing (Practice mode QR flow) — reuses upload's ingest path.
 app.include_router(pairing.router)
 app.include_router(sessions.router)
@@ -162,6 +175,30 @@ async def version():
     return {
         "app": "SmartSpeak API",
         "version": "1.0.0",
+    }
+
+
+@app.get("/api/v1/config", tags=["System"])
+async def public_config():
+    """Non-secret analysis configuration, so the UI (Settings page, metric
+    tooltips) explains the REAL thresholds in effect instead of hardcoding
+    guesses. Deliberately excludes URIs, keys and any path information."""
+    return {
+        "whisper_model": settings.WHISPER_MODEL,
+        "whisper_engine": settings.WHISPER_ENGINE,
+        "filler_vocabulary": settings.FILLER_WORDS,
+        "always_fillers": settings.ALWAYS_FILLER,
+        "contextual_fillers": settings.CONTEXTUAL_FILLER,
+        "long_pause_threshold_seconds": settings.LONG_PAUSE_THRESHOLD_SECONDS,
+        "wpm_window_seconds": settings.WPM_WINDOW_SECONDS,
+        "wpm_window_step_seconds": settings.WPM_WINDOW_STEP_SECONDS,
+        "eye_contact_sampling_fps": settings.EYE_CONTACT_SAMPLING_FPS,
+        "body_frame_sample_rate_fps": settings.FRAME_SAMPLE_RATE_FPS,
+        "looking_away_min_duration_seconds": settings.LOOKING_AWAY_MIN_DURATION_SECONDS,
+        "head_movement_velocity_threshold_deg_s": settings.HEAD_MOVEMENT_VELOCITY_THRESHOLD_DEG_S,
+        "retention_days": settings.RETENTION_DAYS,
+        "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
+        "allowed_extensions": settings.ALLOWED_EXTENSIONS,
     }
 
 

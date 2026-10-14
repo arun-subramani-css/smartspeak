@@ -36,12 +36,19 @@ class MockMongoDBCollection:
         self.docs = {}
 
     async def insert_one(self, doc):
-        self.docs[doc["session_id"]] = doc.copy()
-        return MagicMock(inserted_id=doc["session_id"])
+        key = doc.get("session_id") or doc.get("profile_id")
+        self.docs[key] = doc.copy()
+        return MagicMock(inserted_id=key)
 
     async def find_one(self, query):
         session_id = query.get("session_id")
-        if not session_id or session_id not in self.docs:
+        if not session_id:
+            # Non-session query (e.g. profile name/id lookup): equality match.
+            for doc in self.docs.values():
+                if all(doc.get(k) == v for k, v in query.items()):
+                    return doc.copy()
+            return None
+        if session_id not in self.docs:
             return None
         doc = self.docs[session_id]
 
@@ -66,6 +73,19 @@ class MockMongoDBCollection:
         if "$set" in update:
             self.docs[session_id].update(update["$set"])
         return MagicMock(modified_count=1)
+
+    def find(self, query=None):
+        q = query or {}
+        matched = [
+            d.copy() for d in self.docs.values()
+            if all(d.get(k) == v for k, v in q.items())
+        ]
+
+        class _Cursor:
+            async def to_list(self, length=None):
+                return matched[:length] if length else matched
+
+        return _Cursor()
 
 
 @pytest.fixture(autouse=True)
@@ -111,7 +131,14 @@ def test_no_face_detected_handles_gracefully(tmp_path):
     assert isinstance(head_movement, HeadMovementData)
     assert eye_contact.eye_contact_percentage == 100.0
     assert eye_contact.looking_away_count == 0
-    assert head_movement.head_movement_score == 100.0
+    # No face in any frame means nothing was measured: head movement must be
+    # reported as unavailable, NOT as a fabricated perfect score. (The old
+    # assertion of == 100.0 here locked in the "no data looks like great
+    # data" bug this test now guards against.)
+    assert head_movement.head_movement_score is None
+    assert head_movement.measurement_source == "none"
+    assert head_movement.excessive_movement_count == 0
+    assert head_movement.pose_coverage_pct == 0.0
 
 
 def test_posture_and_gesture_analysis_on_empty_frames(tmp_path):

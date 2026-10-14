@@ -118,12 +118,12 @@ export function ImprovementPlan({ fusionReport }) {
       {plan.length > 0 && (
         <div className="animate-fade-in" style={{
           background: 'linear-gradient(135deg, #ffffff 0%, #faf7ff 100%)',
-          border: '1px solid var(--primary-purple-border)',
+          border: '1px solid var(--accent-border)',
           borderRadius: 'var(--radius-lg)',
           padding: '20px 22px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <Target size={18} color="var(--primary-purple)" />
+            <Target size={18} color="var(--accent)" />
             <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>
               Your improvement plan
             </h3>
@@ -143,8 +143,8 @@ export function ImprovementPlan({ fusionReport }) {
               }}>
                 <div style={{
                   width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
-                  background: i === 0 ? 'var(--primary-purple)' : 'var(--primary-purple-light)',
-                  color: i === 0 ? '#ffffff' : 'var(--primary-purple)',
+                  background: i === 0 ? 'var(--accent)' : 'var(--accent-light)',
+                  color: i === 0 ? '#ffffff' : 'var(--accent)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 800, fontSize: '0.85rem',
                 }}>

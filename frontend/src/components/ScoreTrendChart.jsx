@@ -3,7 +3,7 @@ import { LineChart, TrendingUp } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
 const METRICS = [
-  { key: 'smartspeak_index', label: 'SmartSpeak Score', color: '#7c3aed' },
+  { key: 'smartspeak_index', label: 'SmartSpeak Score', color: '#1d4ed8' },
   { key: 'eye_contact_rate', label: 'Eye Contact', color: '#0369a1' },
   { key: 'posture_score', label: 'Posture', color: '#10b981' },
 ];
@@ -17,23 +17,35 @@ const GOAL_LABELS = {
  * ScoreTrendChart — progress-over-time line chart of the most recent
  * completed sessions. Pure SVG, no chart library. Renders only when
  * there are at least 2 completed sessions to compare.
+ *
+ * profileId scopes the trend to the active person profile: switching
+ * profiles clears the current series immediately (no stale flash) and
+ * refetches. null = no active profile (hidden); omitted = legacy unscoped.
  */
-export function ScoreTrendChart() {
+export function ScoreTrendChart({ profileId }) {
   const [sessions, setSessions] = useState(null);
   const [hidden, setHidden] = useState(() => new Set());
 
   useEffect(() => {
+    if (profileId === null) {
+      setSessions(null);
+      return undefined;
+    }
     let cancelled = false;
+    // Drop the previous profile's series while the new one loads.
+    setSessions(null);
     (async () => {
       try {
-        const data = await apiFetch('/api/v1/sessions/history?limit=12&completed_only=true');
+        const params = new URLSearchParams({ limit: '12', completed_only: 'true' });
+        if (profileId) params.set('profile_id', profileId);
+        const data = await apiFetch(`/api/v1/sessions/history?${params.toString()}`);
         if (!cancelled) setSessions((data.sessions || []).slice().reverse()); // oldest → newest
       } catch {
         if (!cancelled) setSessions([]); // hide silently when unreachable
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [profileId]);
 
   const series = useMemo(() => {
     if (!sessions) return null;
@@ -68,7 +80,7 @@ export function ScoreTrendChart() {
     <div className="pro-card animate-fade-in" style={{ marginTop: 24 }}>
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <TrendingUp size={18} color="var(--primary-purple)" />
+          <TrendingUp size={18} color="var(--accent)" />
           <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Progress Over Time</h3>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             last {sessions.length} sessions, oldest → newest

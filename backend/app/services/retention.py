@@ -14,8 +14,18 @@ scheduler = AsyncIOScheduler()
 
 async def cleanup_expired_sessions() -> int:
     """
-    Finds sessions older than RETENTION_DAYS (default 30 days),
-    deletes associated staging/processed files, and removes DB records.
+    Finds sessions older than RETENTION_DAYS (default 30 days) and deletes
+    their MEDIA ONLY (staging video, extracted audio, frame images):
+
+    - The session document is preserved, including metrics, transcript,
+      speech/visual analysis, fusion report, profile link and timestamps, so
+      history, reports, compare and progress trends keep working (the privacy
+      commitment covers media; long-term progress data must survive).
+    - Media references (audio_path / file_path) are cleared and
+      media_deleted=True is set so the UI can hide unavailable media.
+    - Idempotent: sessions already flagged are skipped; missing files and
+      repeated runs are safe. Only this session's own staging glob and
+      processed directory are touched — never another session's files.
     """
     logger.info("Running scheduled data retention cleanup...")
     try:
@@ -31,8 +41,10 @@ async def cleanup_expired_sessions() -> int:
             session_id = session.get("session_id")
             if not session_id:
                 continue
+            if session.get("media_deleted"):
+                continue  # already cleaned on a previous run (idempotent)
 
-            logger.info(f"Purging expired session {session_id} uploaded at {session.get('upload_timestamp')}")
+            logger.info(f"Purging media for expired session {session_id} uploaded at {session.get('upload_timestamp')}")
 
             # Delete staging video files
             for staging_file in settings.staging_dir.glob(f"{session_id}.*"):
@@ -50,11 +62,21 @@ async def cleanup_expired_sessions() -> int:
                 except Exception as e:
                     logger.error(f"Failed to delete processed folder {processed_session_dir}: {e}")
 
-            # Delete record from MongoDB
-            await sessions_col.delete_one({"session_id": session_id})
+            # Keep the record: metrics/report/history are long-term data; only
+            # drop the media references and mark the media as gone.
+            await sessions_col.update_one(
+                {"session_id": session_id},
+                {
+                    "$set": {
+                        "media_deleted": True,
+                        "audio_path": None,
+                        "file_path": None,
+                    }
+                },
+            )
             cleaned_count += 1
 
-        logger.info(f"Retention cleanup finished. Purged {cleaned_count} expired session(s).")
+        logger.info(f"Retention cleanup finished. Cleaned media for {cleaned_count} expired session(s) (records preserved).")
         return cleaned_count
 
     except Exception as exc:

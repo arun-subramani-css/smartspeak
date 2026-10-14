@@ -1,5 +1,6 @@
 import logging
-from typing import Optional
+import re
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, status
 from app.db.mongodb import MongoDB
 from app.models.session import (
@@ -24,21 +25,44 @@ async def list_session_history(
     limit: int = 25,
     completed_only: bool = False,
     filename: Optional[str] = None,
+    profile_id: Optional[str] = None,
+    skip: int = 0,
+    offset: Optional[int] = None,
 ):
     """
     Lists recent sessions for the history view, newest first.
 
-    - limit: max number of sessions to return (default 25)
+    - limit: max number of sessions to return (default 25, clamped 1-100)
+    - skip / offset: number of sessions to skip for pagination (default 0)
     - completed_only: only sessions with a fusion report
     - filename: case-insensitive substring filter on the original filename
+    - profile_id: when provided, only sessions owned by that profile are
+      returned (person-scoped history/trend/compare lists). Omitted keeps
+      the legacy behavior of returning all sessions for older clients.
     """
+    clamped_limit = max(1, min(limit, 100))
+    skip_val = max(0, offset if offset is not None else skip)
+
+    query: Dict[str, Any] = {}
+    if profile_id is not None:
+        query["profile_id"] = profile_id
+    if completed_only:
+        query["fusion_report"] = {"$ne": None}
+    if filename and filename.strip():
+        query["original_filename"] = {"$regex": re.escape(filename.strip()), "$options": "i"}
+
     sessions_col = MongoDB.get_collection("sessions")
-    cursor = sessions_col.find({}).sort("upload_timestamp", -1).limit(max(1, min(limit, 100)))
+    cursor = sessions_col.find(query).sort("upload_timestamp", -1)
+    if skip_val > 0:
+        cursor = cursor.skip(skip_val)
+    cursor = cursor.limit(clamped_limit)
     docs = await cursor.to_list(None)
 
     summaries = []
-    needle = (filename or "").lower()
+    needle = (filename or "").strip().lower()
     for doc in docs:
+        if profile_id is not None and doc.get("profile_id") != profile_id:
+            continue
         if needle and needle not in str(doc.get("original_filename", "")).lower():
             continue
         has_fusion = doc.get("fusion_report") is not None
@@ -97,6 +121,18 @@ async def compare_sessions(
     if doc_newer.get("fusion_report") is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"Session '{newer}' has no completed analysis yet.")
+
+    # Person-profile isolation: comparisons stay inside one profile. Both
+    # documents carry profile_id after the startup migration; legacy tests
+    # seed neither (None == None passes), but a mixed pair is rejected with a
+    # clear error instead of leaking one profile's metrics into another's view.
+    older_profile = doc_older.get("profile_id")
+    newer_profile = doc_newer.get("profile_id")
+    if older_profile != newer_profile:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot compare sessions that belong to different profiles.",
+        )
 
     snap_older = build_metric_snapshot(doc_older)
     snap_newer = build_metric_snapshot(doc_newer)
@@ -164,6 +200,7 @@ async def get_session_status(session_id: str):
         has_speech_analysis=has_speech,
         has_visual_analysis=has_visual,
         has_fusion_report=has_fusion,
+        media_deleted=bool(session.get("media_deleted", False)),
         progress_stage=session.get("progress_stage"),
         speech_progress=session.get("speech_progress") or None,
         visual_progress=session.get("visual_progress") or None

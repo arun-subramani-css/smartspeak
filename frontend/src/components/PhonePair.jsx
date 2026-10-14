@@ -310,8 +310,8 @@ export function PhonePair({ token }) {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '32px 16px 48px' }}>
       <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <div style={{
-          width: 52, height: 52, borderRadius: '50%', background: 'var(--primary-purple-light)',
-          color: 'var(--primary-purple)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 52, height: 52, borderRadius: '50%', background: 'var(--accent-light)',
+          color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         }}>
           <Smartphone size={24} />
         </div>
@@ -354,7 +354,7 @@ export function PhonePair({ token }) {
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
             <AlertTriangle size={30} color="#dc2626" style={{ marginBottom: 10 }} />
             <p role="alert" style={{ fontSize: '0.9rem', color: '#dc2626', marginBottom: 16 }}>{errorMsg}</p>
-            <button type="button" style={{ ...bigButton, background: 'var(--primary-purple)', color: '#fff' }} onClick={handleRetry}>
+            <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={handleRetry}>
               <RefreshCw size={17} />
               Retry
             </button>
@@ -389,7 +389,7 @@ export function PhonePair({ token }) {
 
             <div style={{ marginTop: 12 }}>
               {phase === 'ready' ? (
-                <button type="button" style={{ ...bigButton, background: 'var(--primary-purple)', color: '#fff' }} onClick={startRecording}>
+                <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={startRecording}>
                   <Camera size={19} />
                   Start recording
                 </button>
@@ -411,7 +411,7 @@ export function PhonePair({ token }) {
           <div>
             <label
               htmlFor="phone-capture"
-              style={{ ...bigButton, background: 'var(--primary-purple)', color: '#fff' }}
+              style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }}
             >
               <Camera size={20} />
               Record with your camera
@@ -459,7 +459,7 @@ export function PhonePair({ token }) {
               background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
               borderRadius: 10, marginBottom: 12,
             }}>
-              <Camera size={20} color="var(--primary-purple)" />
+              <Camera size={20} color="var(--accent)" />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '0.88rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {file.name}
@@ -474,7 +474,7 @@ export function PhonePair({ token }) {
               <p role="alert" style={{ fontSize: '0.85rem', color: '#dc2626', marginBottom: 10 }}>{errorMsg}</p>
             )}
 
-            <button type="button" style={{ ...bigButton, background: 'var(--primary-purple)', color: '#fff' }} onClick={() => startUpload(file)}>
+            <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={() => startUpload(file)}>
               <Upload size={18} />
               Upload video
             </button>
@@ -496,7 +496,7 @@ export function PhonePair({ token }) {
           <div style={{ padding: '10px 0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginBottom: 8 }}>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center', color: 'var(--text-secondary)' }}>
-                <Loader2 size={16} className="animate-spin" color="var(--primary-purple)" />
+                <Loader2 size={16} className="animate-spin" color="var(--accent)" />
                 Uploading to the laptop…
               </span>
               <strong>{progress}%</strong>
@@ -504,7 +504,7 @@ export function PhonePair({ token }) {
             <div style={{ background: 'var(--border-subtle)', borderRadius: 999, height: 10, overflow: 'hidden' }}>
               <div style={{
                 width: `${progress}%`, height: '100%', borderRadius: 999,
-                background: 'var(--primary-purple)', transition: 'width 0.2s ease',
+                background: 'var(--accent)', transition: 'width 0.2s ease',
               }} />
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 10, textAlign: 'center' }}>

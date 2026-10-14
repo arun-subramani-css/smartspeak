@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component {
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 20 }}>
               Your uploaded videos and past reports are safe.
             </p>
-            <button className="btn-purple" onClick={this.handleReload}>
+            <button className="btn-primary" onClick={this.handleReload}>
               <RefreshCw size={16} />
               <span>Reload SmartSpeak</span>
             </button>

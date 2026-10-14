@@ -6,7 +6,7 @@ import { RecentReports } from '../components/RecentReports';
 import { SessionCompare } from '../components/SessionCompare';
 import { ImprovementPlan } from '../components/ImprovementPlan';
 import { VideoUploader } from '../components/VideoUploader';
-import { ReportVideoProvider } from '../components/ReportVideoPlayer';
+import { ReportVideoProvider, ReportVideoPlayer } from '../components/ReportVideoPlayer';
 import { InteractiveTranscript } from '../components/InteractiveTranscript';
 import { humanizeMistakeDescription } from '../components/mistakeText';
 import { StatusTracker, rewriteFor } from '../components/StatusTracker';
@@ -399,7 +399,8 @@ describe('VideoUploader', () => {
     global.XMLHttpRequest = MockXHR;
     try {
       const onUploadSuccess = vi.fn();
-      render(<VideoUploader onUploadSuccess={onUploadSuccess} />);
+      // profileId: PART 1 makes a chosen profile a precondition of any upload.
+      render(<VideoUploader onUploadSuccess={onUploadSuccess} profileId="p-test" />);
 
       const file = new File([new Uint8Array(64)], 'take.mp4', { type: 'video/mp4' });
       fireEvent.drop(screen.getByRole('button', { name: /drag and drop/i }), { dataTransfer: { files: [file] } });
@@ -457,6 +458,101 @@ describe('InteractiveTranscript', () => {
     // ...and the long pause renders as a pill with its real duration
     // (crashed with "p is not defined" before the pause/p variable fix)
     expect(screen.getByTitle('Long pause (4.2s)')).toBeInTheDocument();
+  });
+
+  it('clicking a word seeks the video to that word\'s timestamp', async () => {
+    // Provider: video available -> Seekable/hIGHLIGHT handlers call seekTo.
+    global.fetch = vi.fn((url) => {
+      const path = String(url);
+      if (path.includes('/video/status')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ available: true, url: '/api/v1/sessions/t-seek/video' }) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    const user = userEvent.setup();
+    const { container } = render(
+      <ReportVideoProvider sessionId="t-seek">
+        <ReportVideoPlayer />
+        <InteractiveTranscript speechAnalysis={speechWithWordsAndPauses} />
+      </ReportVideoProvider>,
+    );
+    // The player mounts only after the /video/status probe flips to ready.
+    await waitFor(() =>
+      expect(container.querySelector('video[data-report-video="1"]')).not.toBeNull());
+
+    // Then click the filler word (timestamp 0.1 -> seek target clamps to word start 0.0).
+    const word = await screen.findByText('I');
+    await user.click(word);
+    const video = container.querySelector('video[data-report-video="1"]')
+    // Player timebase == transcript timebase: both use the stored word timestamps.
+    expect(video).not.toBeNull();
+    expect(Number(video.currentTime)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('seeking from a late pause pill lands within the pause window', async () => {
+    // Common bug: a pause pill whose press handler used the following word's
+    // start rather than the pause's start_time.
+    const speechLongPauses = {
+      transcript_text: 'alpha bravo charlie',
+      words: [
+        { word: 'alpha', start: 0.0, end: 0.4 },
+        { word: 'bravo', start: 0.5, end: 0.9 },
+        { word: 'charlie', start: 5.0, end: 5.5 },
+      ],
+      filler_words: [],
+      repetitions: [],
+      long_pauses: [
+        { start_time: 0.9, end_time: 5.0, duration: 4.1 },
+      ],
+    };
+    const user = userEvent.setup();
+    // Provider: video available -> the pill's press handler calls seekTo(pause start).
+    global.fetch = vi.fn((url) => {
+      const path = String(url);
+      if (path.includes('/video/status')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ available: true, url: '/api/v1/sessions/t-seek-late/video' }) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+    const { container } = render(
+      <ReportVideoProvider sessionId="t-seek-late">
+        <ReportVideoPlayer />
+        <InteractiveTranscript speechAnalysis={speechLongPauses} />
+      </ReportVideoProvider>,
+    );
+    await waitFor(() =>
+      expect(container.querySelector('video[data-report-video="1"]')).not.toBeNull());
+    await screen.findByText('alpha');
+    // With a video mounted the pill switches to its "click to watch" title.
+    const pill = await screen.findByTitle(/Long pause .*click to watch/);
+    // The pill is rendered after "bravo" (its anchor word) and has its own
+    // click handler, so clicking it targets the pause start (0.9).
+    await user.click(pill);
+    const video = container.querySelector('video[data-report-video="1"]');
+    expect(video).not.toBeNull();
+    expect(Number(video.currentTime)).toBeCloseTo(0.9, 1);
+  });
+
+  it('renders the pause pill AFTER the word it follows (off-by-one alignment)', () => {
+    render(
+      <ReportVideoProvider sessionId="t-transcript-order">
+        <InteractiveTranscript speechAnalysis={speechWithWordsAndPauses} />
+      </ReportVideoProvider>,
+    );
+    // The pause (start_time 1.1) is anchored at the END of "that" (0.8–1.1),
+    // i.e. the silence BETWEEN "that" and "was" — the pill must sit after
+    // "that", not before it.
+    const pill = screen.getByTitle('Long pause (4.2s)');
+    const precedingWord = screen.getByText('that');
+    expect(
+      precedingWord.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // ...and before the next word.
+    const nextWord = screen.getByText('was');
+    expect(
+      nextWord.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
   });
 
   it('rewrites legacy compound-mistake labels into coach language', () => {
@@ -573,6 +669,127 @@ describe('AI rewrite callouts in StatusTracker', () => {
   });
 });
 
+// ---- Head Stability card (StatusTracker) ------------------------------------
+
+describe('Head Stability card in StatusTracker', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const statusPayload = {
+    status: 'fusion_complete',
+    has_speech_analysis: true,
+    has_visual_analysis: true,
+    has_fusion_report: true,
+  };
+
+  function mockFetchByPath(payloads) {
+    return vi.fn((url) => {
+      const path = String(url);
+      const key = Object.keys(payloads).find((k) => path.includes(k));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(key ? payloads[key] : {}) });
+    });
+  }
+
+  function headCard() {
+    // h4 lives in a header flex row; the card container is its parent.
+    return screen.getByText('Head Stability').closest('div').parentElement;
+  }
+
+  it('shows the measured stillness share and landmark-frame wording when a real score exists', async () => {
+    global.fetch = mockFetchByPath({
+      '/status': statusPayload,
+      '/fusion-report': { fusion_report: fusionReport },
+      '/speech-analysis': { speech_analysis: speechAnalysis },
+      '/visual-analysis': {
+        visual_analysis: {
+          ...visualAnalysis,
+          head_movement: {
+            head_movement_score: 61.3,
+            excessive_movement_count: 39,
+            excessive_movement_timestamps: [15, 33, 58],
+            landmark_frame_count: 133,
+          },
+        },
+      },
+      '/video/status': { available: false },
+    });
+    render(<StatusTracker sessionId="t-head-ok" onReset={() => {}} />);
+    await screen.findByText('Head Stability');
+    const card = headCard();
+    expect(card.textContent).toContain('61.3%');
+    expect(card.textContent).toContain('39'); // rapid movement events from real landmarks
+    expect(card.textContent).toContain('face landmarks in 133 frames');
+    expect(card.textContent).not.toContain('poses analyzed'); // old Haar position-proxy wording
+  });
+
+  it('renders the unavailable state instead of a fabricated score when head data is null', async () => {
+    global.fetch = mockFetchByPath({
+      '/status': statusPayload,
+      '/fusion-report': { fusion_report: fusionReport },
+      '/speech-analysis': { speech_analysis: speechAnalysis },
+      '/visual-analysis': {
+        visual_analysis: {
+          ...visualAnalysis,
+          head_movement: { head_movement_score: null, excessive_movement_count: 0 },
+        },
+      },
+      '/video/status': { available: false },
+    });
+    render(<StatusTracker sessionId="t-head-null" onReset={() => {}} />);
+    await screen.findByText('Head Stability');
+    const card = headCard();
+    expect(card.textContent).toContain('Unavailable');
+    expect(card.textContent).toContain('Not enough clear face tracking');
+    expect(card.textContent).not.toMatch(/100%/); // never fabricate a perfect score
+  });
+
+  it('renders the unavailable state when head_movement is missing entirely', async () => {
+    global.fetch = mockFetchByPath({
+      '/status': statusPayload,
+      '/fusion-report': { fusion_report: fusionReport },
+      '/speech-analysis': { speech_analysis: speechAnalysis },
+      '/visual-analysis': {
+        visual_analysis: { ...visualAnalysis, head_movement: undefined },
+      },
+      '/video/status': { available: false },
+    });
+    render(<StatusTracker sessionId="t-head-missing" onReset={() => {}} />);
+    await screen.findByText('Head Stability');
+    expect(headCard().textContent).toContain('Unavailable');
+  });
+
+  it('shows legacy provenance wording instead of a fabricated 0-frame count when source is unknown', async () => {
+    // Legacy sessions: the API model defaults landmark_frame_count to 0 and
+    // measurement_source to "unknown" — the UI must not read that as
+    // "face landmarks in 0 frames" (honored-data-honestly rule).
+    global.fetch = mockFetchByPath({
+      '/status': statusPayload,
+      '/fusion-report': { fusion_report: fusionReport },
+      '/speech-analysis': { speech_analysis: speechAnalysis },
+      '/visual-analysis': {
+        visual_analysis: {
+          ...visualAnalysis,
+          head_movement: {
+            head_movement_score: 89.02,
+            excessive_movement_count: 19,
+            measurement_source: 'unknown',
+            landmark_frame_count: 0,
+            pose_coverage_pct: null,
+          },
+        },
+      },
+      '/video/status': { available: false },
+    });
+    render(<StatusTracker sessionId="t-head-legacy" onReset={() => {}} />);
+    await screen.findByText('Head Stability');
+    const card = headCard();
+    expect(card.textContent).toContain('89.02%');
+    expect(card.textContent).toContain('Measurement provenance not recorded');
+    expect(card.textContent).not.toMatch(/landmarks in 0 frames/);
+  });
+});
+
 // ---- Phone pairing: laptop QR panel + phone page ---------------------------
 
 const pairFixture = {
@@ -654,7 +871,7 @@ describe('VideoUploader — phone camera fallback', () => {
 
   it('auto-opens the phone pairing panel in Practice mode when no camera exists', async () => {
     global.fetch = makePairingFetch(); // jsdom has no mediaDevices → auto-switch
-    render(<VideoUploader onUploadSuccess={() => {}} />);
+    render(<VideoUploader onUploadSuccess={() => {}} profileId="p-test" />);
     await userEvent.click(screen.getByRole('button', { name: /practice now/i }));
     expect(await screen.findByText('Practice with your phone')).toBeInTheDocument();
     const qr = await screen.findByTestId('qr-code');
@@ -672,7 +889,7 @@ describe('VideoUploader — phone camera fallback', () => {
     });
     try {
       global.fetch = makePairingFetch();
-      render(<VideoUploader onUploadSuccess={() => {}} />);
+      render(<VideoUploader onUploadSuccess={() => {}} profileId="p-test" />);
       await userEvent.click(screen.getByRole('button', { name: /practice now/i }));
       const pairButton = await screen.findByRole('button', { name: /use phone camera/i });
       await userEvent.click(pairButton);

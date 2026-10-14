@@ -11,7 +11,7 @@ import { Activity } from 'lucide-react';
  *  - Poor posture (orange spans)
  *  - Head-movement triggers (red ticks)
  *  - Gesture-active segments (green spans)
- *  - Filler words (amber diamonds) & repetitions (purple diamonds)
+ *  - Filler words (amber diamonds) & repetitions (teal diamonds)
  *  - Compound mistakes from the fusion report (dark red diamonds)
  */
 
@@ -24,13 +24,13 @@ const PAD_R = 12;
 const TOP_PAD = 8;
 
 const LAYERS = [
-  { key: 'wpm', label: 'WPM Pacing', color: '#7c3aed' },
+  { key: 'wpm', label: 'WPM Pacing', color: '#1d4ed8' },
   { key: 'pauses', label: 'Long Pauses', color: '#2563eb' },
   { key: 'eye', label: 'Looking Away', color: '#d97706' },
   { key: 'posture', label: 'Poor Posture', color: '#ea580c' },
   { key: 'head', label: 'Head Jerks', color: '#dc2626' },
   { key: 'gesture', label: 'Gestures', color: '#059669' },
-  { key: 'fillers', label: 'Fillers / Reps', color: '#a16207' },
+  { key: 'fillers', label: 'Fillers / Reps', color: '#b45309' },
   { key: 'mistakes', label: 'Mistakes', color: '#991b1b' },
 ];
 
@@ -142,7 +142,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
         <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-          <Activity size={18} color="var(--primary-purple)" />
+          <Activity size={18} color="var(--accent)" />
           <span>Session Timeline</span>
         </h4>
         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -166,11 +166,11 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           <g>
             <polygon
               points={`${PAD_L},${TOP_PAD + CURVE_H} ${wpmPoints.join(' ')} ${W - PAD_R},${TOP_PAD + CURVE_H}`}
-              fill="#7c3aed" opacity="0.07"
+              fill="#1d4ed8" opacity="0.07"
             />
-            <polyline points={wpmPoints.join(' ')} fill="none" stroke="#7c3aed" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={wpmPoints.join(' ')} fill="none" stroke="#1d4ed8" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
             {windowed.map((w, i) => (
-              <circle key={i} cx={x((Number(w.window_start) + Number(w.window_end)) / 2)} cy={yWpm(w.wpm)} r="3.2" fill="#7c3aed">
+              <circle key={i} cx={x((Number(w.window_start) + Number(w.window_end)) / 2)} cy={yWpm(w.wpm)} r="3.2" fill="#1d4ed8">
                 <title>{`WPM ${w.wpm} (${fmt(Number(w.window_start))}–${fmt(Number(w.window_end))})`}</title>
               </circle>
             ))}
@@ -208,7 +208,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + 22;
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
-              fill="#8b5cf6" stroke="#5b21b6" strokeWidth="0.8"
+              fill="var(--secondary-accent)" stroke="var(--secondary-accent-border, #1e3a8a)" strokeWidth="0.8"
               onClick={canSeek ? () => onSeek(Number(r.timestamp)) : undefined}
               style={canSeek ? { cursor: 'pointer' } : undefined}>
               <title>{canSeek ? `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))} — click to watch` : `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))}`}</title>

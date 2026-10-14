@@ -20,15 +20,40 @@ from app.services import pairing as pairing_svc
 # --- Same DB mock pattern as test_pipeline.py -------------------------------
 
 class MockMongoDBCollection:
+    """Schema-agnostic in-memory store (session_id or profile_id keys) so
+    profile documents created during ingest resolve correctly in tests."""
     def __init__(self):
         self.docs = {}
 
+    @staticmethod
+    def _key(doc):
+        return doc.get("session_id") or doc.get("profile_id")
+
     async def insert_one(self, doc):
-        self.docs[doc["session_id"]] = doc
-        return MagicMock(inserted_id=doc["session_id"])
+        key = self._key(doc)
+        self.docs[key] = doc
+        return MagicMock(inserted_id=key)
 
     async def find_one(self, query):
-        return self.docs.get(query.get("session_id"))
+        if "session_id" in query:
+            return self.docs.get(query["session_id"])
+        for doc in self.docs.values():
+            if all(doc.get(k) == v for k, v in query.items()):
+                return doc
+        return None
+
+    def find(self, query=None):
+        q = query or {}
+        matched = [
+            d.copy() for d in self.docs.values()
+            if all(d.get(k) == v for k, v in q.items())
+        ]
+
+        class _Cursor:
+            async def to_list(self, length=None):
+                return matched[:length] if length else matched
+
+        return _Cursor()
 
     async def update_one(self, query, update):
         session_id = query.get("session_id")

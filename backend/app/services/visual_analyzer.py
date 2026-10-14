@@ -117,12 +117,29 @@ from app.models.session import (
     SessionStatus,
     VisualAnalysisResult,
 )
+from app.services.head_movement import compute_head_movement
 
 logger = logging.getLogger(__name__)
 
 # Load OpenCV cascades for robust fallback face and eye detection
 FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
 EYE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_eye.xml')
+
+
+class _MappedLandmark:
+    """Minimal landmark view with x/y normalized to the FULL processed frame.
+
+    FaceMesh run on a crop returns landmarks normalized to the crop; mapping
+    them back into full-frame normalized coordinates lets the existing
+    solvePnP helper run unchanged, keeping every pose sample in one
+    coordinate space.
+    """
+
+    __slots__ = ("x", "y")
+
+    def __init__(self, x: float, y: float):
+        self.x = x
+        self.y = y
 
 
 def _estimate_head_pose_from_landmarks(landmarks, img_w: int, img_h: int) -> Tuple[float, float, float]:
@@ -190,7 +207,8 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
         logger.warning(f"Could not open video at {video_path} for eye contact pass.")
         return (
             EyeContactData(eye_contact_percentage=100.0, looking_away_count=0, looking_down_count=0, looking_away_ranges=[]),
-            HeadMovementData(head_movement_score=100.0, excessive_movement_timestamps=[], excessive_movement_count=0)
+            # No frames analyzed at all -> head movement is unknown, NOT 100%.
+            HeadMovementData(head_movement_score=None, measurement_source="none")
         )
 
     fps = probe.get(cv2.CAP_PROP_FPS)
@@ -246,6 +264,45 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
             pw, ph = w, h
         return proc_frame, pw, ph, w, h
 
+    def _mesh_landmarks_on_crop(proc_frame, pw, ph, face_mesh, face_cascade):
+        """Crop-upscale retry for FaceMesh when the full-frame pass missed.
+
+        Motion blur and tiny faces (e.g. portrait 4K downscaled to 640 px wide,
+        where the face is only ~70 px) make full-frame FaceMesh miss. Haar
+        still localizes the box, so we crop it with a margin, upscale to a
+        square, and run FaceMesh there. Landmarks are mapped back to full
+        processed-frame coordinates before solvePnP so the pose series stays in
+        one consistent coordinate space.
+
+        Returns (landmarks_in_fullframe_coords, crop_box) or (None, None).
+        """
+        gray = cv2.cvtColor(proc_frame, cv2.COLOR_BGR2GRAY)
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60))
+        if len(faces) == 0:
+            return None, None
+        (fx, fy, fw, fh) = max(faces, key=lambda b: b[2] * b[3])
+        margin_x = int(fw * settings.FACE_CROP_MARGIN_RATIO)
+        margin_y = int(fh * settings.FACE_CROP_MARGIN_RATIO)
+        x0, y0 = max(0, fx - margin_x), max(0, fy - margin_y)
+        x1, y1 = min(pw, fx + fw + margin_x), min(ph, fy + fh + margin_y)
+        crop = proc_frame[y0:y1, x0:x1]
+        if crop.size == 0:
+            return None, None
+        size = settings.FACE_CROP_UPSCALE_SIZE
+        upscaled = cv2.resize(crop, (size, size), interpolation=cv2.INTER_CUBIC)
+        crop_rgb = cv2.cvtColor(upscaled, cv2.COLOR_BGR2RGB)
+        mesh_results = face_mesh.process(crop_rgb) if face_mesh is not None else None
+        if not mesh_results or not mesh_results.multi_face_landmarks:
+            return None, None
+        crop_w, crop_h = x1 - x0, y1 - y0
+        mapped = []
+        for lm in mesh_results.multi_face_landmarks[0].landmark:
+            mapped.append(_MappedLandmark(
+                x=(x0 + lm.x * crop_w) / float(pw),
+                y=(y0 + lm.y * crop_h) / float(ph),
+            ))
+        return mapped, (x0, y0, x1, y1)
+
     def _analyze_frame(proc_frame, pw, ph, w, h, timestamp, face_mesh, face_detection,
                        face_cascade, eye_cascade, state):
         """Classify one sampled frame; mutates state lists/counters in place."""
@@ -266,6 +323,9 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
                         landmarks = mesh_results.multi_face_landmarks[0].landmark
                         pitch, yaw, roll = _estimate_head_pose_from_landmarks(landmarks, pw, ph)
                         state["head_pose"].append((timestamp, pitch, yaw, roll))
+                        # Landmark-derived pose is the only kind that may
+                        # produce a head-movement score.
+                        state["landmark_pose"].append((timestamp, pitch, yaw, roll))
 
                         if pitch < -12.0:
                             category = "looking_down"
@@ -283,15 +343,41 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
                 face_found = True
                 state["fallback"] += 1
                 (fx, fy, fw, fh) = max(faces, key=lambda b: b[2] * b[3])
+
+                # Retry FaceMesh on a cropped, upscaled face region before
+                # settling for a position proxy. On portrait 4K footage the
+                # face is ~70 px in the 640-px-wide processing frame and
+                # full-frame FaceMesh misses it entirely; the crop retry
+                # recovers real landmarks (measured 88% hit rate on the
+                # session that previously reported a fabricated 100%).
+                crop_landmarks, _crop_box = _mesh_landmarks_on_crop(proc_frame, pw, ph, face_mesh, face_cascade)
+                if crop_landmarks is not None:
+                    pitch, yaw, roll = _estimate_head_pose_from_landmarks(crop_landmarks, pw, ph)
+                    state["landmark_pose"].append((timestamp, pitch, yaw, roll))
+                    if pitch < -12.0:
+                        category = "looking_down"
+                    elif abs(yaw) > 15.0 or abs(pitch) > 15.0:
+                        category = "looking_away"
+                    else:
+                        category = "eye_contact"
+                    state["records"].append((timestamp, category))
+                    return
+
                 roi_gray = gray_frame[fy:fy + fh, fx:fx + fw]
                 eyes = eye_cascade.detectMultiScale(roi_gray, scaleFactor=1.1, minNeighbors=3, minSize=(15, 15))
 
-                # Calculate head orientation estimate from face box center
+                # Calculate head orientation estimate from face box center.
+                # NOTE: this is the face's POSITION IN FRAME, not head
+                # rotation. It still feeds eye-contact categorization (kept
+                # for compatibility) but must never produce a head-movement
+                # score — hence it is recorded as a position proxy, not as
+                # landmark pose.
                 face_center_x = fx + fw / 2.0
                 face_center_y = fy + fh / 2.0
                 yaw_est = (face_center_x - w / 2.0) / (w / 2.0) * 30.0
                 pitch_est = (face_center_y - h / 2.0) / (h / 2.0) * 30.0
                 state["head_pose"].append((timestamp, pitch_est, yaw_est, 0.0))
+                state["position_pose_count"] += 1
 
                 if len(eyes) == 0:
                     category = "looking_away"
@@ -313,7 +399,15 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
             # frame is skipped gracefully without counting as false looking away.
 
     def _new_state():
-        return {"records": [], "head_pose": [], "confidences": [], "fallback": 0, "no_face": 0}
+        return {
+            "records": [],
+            "head_pose": [],
+            "landmark_pose": [],
+            "confidences": [],
+            "fallback": 0,
+            "no_face": 0,
+            "position_pose_count": 0,
+        }
 
     def _extract_sampled_frames_ffmpeg():
         """Extract sampled frames with the FFmpeg CLI (much faster than OpenCV decode).
@@ -403,15 +497,18 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
             for acc in executor.map(work, buckets):
                 merged["records"].extend(acc["records"])
                 merged["head_pose"].extend(acc["head_pose"])
+                merged["landmark_pose"].extend(acc["landmark_pose"])
                 merged["confidences"].extend(acc["confidences"])
                 merged["fallback"] += acc["fallback"]
                 merged["no_face"] += acc["no_face"]
+                merged["position_pose_count"] += acc["position_pose_count"]
                 done += len(acc["records"]) + acc["no_face"]
                 if progress_cb:
                     progress_cb(min(95.0, 100.0 * done / max(1, len(samples))), "running frame inference")
 
         merged["records"].sort(key=lambda item: item[0])
         merged["head_pose"].sort(key=lambda item: item[0])
+        merged["landmark_pose"].sort(key=lambda item: item[0])
         return merged
 
     def _process_sequential() -> dict:
@@ -462,9 +559,11 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
 
     frame_records = state["records"]
     head_pose_list = state["head_pose"]
+    landmark_pose_list = state["landmark_pose"]
     face_confidences = state["confidences"]
     fallback_face_count = state["fallback"]
     no_detection_face_count = state["no_face"]
+    position_pose_count = state["position_pose_count"]
 
     # Baseline-relative eye-contact calibration. Absolute solvePnP head angles
     # are biased by camera placement: a webcam below/above eye level shifts
@@ -509,7 +608,14 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
                 fallback_frame_count=fallback_face_count,
                 no_detection_frame_count=no_detection_face_count
             ),
-            HeadMovementData(head_movement_score=100.0, excessive_movement_timestamps=[], excessive_movement_count=0)
+            # Face present in zero frames -> nothing was measured; reporting a
+            # perfect 100% here was the "no data looks like great data" bug.
+            HeadMovementData(
+                head_movement_score=None,
+                measurement_source="none",
+                position_frame_count=fallback_face_count,
+                pose_coverage_pct=0.0,
+            )
         )
 
     eye_contact_count = sum(1 for _, cat in frame_records if cat == "eye_contact")
@@ -567,61 +673,20 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
         no_detection_frame_count=no_detection_face_count
     )
 
-    # --- Head Movement Analysis (Reusing head_pose_list from 2.5fps pass) ---
-    # Raw per-sample angle deltas over-flag natural motion at 2.5 fps sampling
-    # (any glance between samples looks like a >15 deg jump). When velocity
-    # mode is enabled, the pose series is median-smoothed to remove landmark
-    # jitter and triggers are based on angular velocity (deg/second).
-    excessive_timestamps: List[float] = []
-
-    if head_pose_list and settings.HEAD_MOVEMENT_USE_VELOCITY:
-        window = max(1, settings.HEAD_MOVEMENT_SMOOTHING_WINDOW)
-
-        def _median_smooth(values: List[float]) -> List[float]:
-            half = window // 2
-            out = []
-            for i in range(len(values)):
-                lo, hi = max(0, i - half), min(len(values), i + half + 1)
-                out.append(float(np.median(values[lo:hi])))
-            return out
-
-        sm_p = _median_smooth([p for _, p, _, _ in head_pose_list])
-        sm_y = _median_smooth([y for _, _, y, _ in head_pose_list])
-        sm_r = _median_smooth([r for _, _, _, r in head_pose_list])
-        vel_threshold = settings.HEAD_MOVEMENT_VELOCITY_THRESHOLD_DEG_S
-
-        for i in range(1, len(head_pose_list)):
-            ts_i, ts_prev = head_pose_list[i][0], head_pose_list[i - 1][0]
-            dt = max(1e-6, ts_i - ts_prev)
-            delta_angle = math.sqrt(
-                (sm_p[i] - sm_p[i - 1]) ** 2
-                + (sm_y[i] - sm_y[i - 1]) ** 2
-                + (sm_r[i] - sm_r[i - 1]) ** 2
-            )
-            if (delta_angle / dt) > vel_threshold:
-                excessive_timestamps.append(ts_i)
-    else:
-        head_threshold = settings.HEAD_MOVEMENT_ANGLE_THRESHOLD
-        for i in range(1, len(head_pose_list)):
-            ts, p2, y2, r2 = head_pose_list[i]
-            _, p1, y1, r1 = head_pose_list[i - 1]
-            delta_angle = math.sqrt((p2 - p1) ** 2 + (y2 - y1) ** 2 + (r2 - r1) ** 2)
-
-            if delta_angle > head_threshold:
-                excessive_timestamps.append(ts)
-
-    total_pose_frames = len(head_pose_list)
-    excessive_count = len(excessive_timestamps)
-
-    if total_pose_frames > 0:
-        head_score = max(0.0, round(100.0 - (excessive_count / total_pose_frames) * 100.0, 2))
-    else:
-        head_score = 100.0
-
-    head_movement_data = HeadMovementData(
-        head_movement_score=head_score,
-        excessive_movement_timestamps=excessive_timestamps,
-        excessive_movement_count=excessive_count
+    # --- Head Movement Analysis (landmark pose only) ---
+    # Provenance matters: only solvePnP-on-FaceMesh-landmarks samples may
+    # produce a score. Haar face-box POSITION proxies (recorded above for
+    # eye-contact compatibility) measure where the face sits in frame, not
+    # head rotation, so a person can shake their head freely while centered
+    # and read 100%. Coverage/sample gates turn an unreliable result into
+    # "unavailable" instead of a fabricated perfect score. The trigger itself
+    # (consecutive-sample angular velocity, 45 deg/s, single-sample spike
+    # rejection, 1s event merge) lives in app/services/head_movement.py.
+    total_sampled_frames = len(frame_records) + no_detection_face_count
+    head_movement_data = compute_head_movement(
+        landmark_pose_list,
+        position_pose_count=position_pose_count,
+        total_sampled_frames=total_sampled_frames,
     )
 
     return eye_contact_data, head_movement_data
@@ -687,6 +752,13 @@ def analyze_posture_and_gestures_sync(frames_dir: Path, confidence_results: list
 
     confidence_scores = []
     predicted_labels = []
+    # Framing-reliability stats (inputs to confidence gating): per-frame
+    # min visibility across both wrists / both hips, recorded on every frame
+    # where pose landmarks exist — independent of whether the confidence
+    # model produced a prediction for that frame.
+    wrist_vis_values = []
+    hip_vis_values = []
+    wrist_visible_frames = 0
     confidence_model = _get_confidence_model()
     posture_model = _get_posture_model() if settings.POSTURE_USE_MODEL else None
 
@@ -790,6 +862,15 @@ def analyze_posture_and_gestures_sync(frames_dir: Path, confidence_results: list
                 visibilities = [lm.visibility for lm in landmarks]
                 pose_conf = sum(visibilities) / len(visibilities) if visibilities else 0.0
                 pose_confidences.append(pose_conf)
+
+                # Framing-reliability inputs (confidence gating): both wrists
+                # visible (> 0.3) on this frame? Mean visibility recorded too.
+                wrist_vis_frame = min(landmarks[15].visibility, landmarks[16].visibility)
+                hip_vis_frame = min(landmarks[23].visibility, landmarks[24].visibility)
+                wrist_vis_values.append(float(wrist_vis_frame))
+                hip_vis_values.append(float(hip_vis_frame))
+                if wrist_vis_frame > 0.3:
+                    wrist_visible_frames += 1
 
                 l_shoulder = landmarks[mp.solutions.pose.PoseLandmark.LEFT_SHOULDER]
                 r_shoulder = landmarks[mp.solutions.pose.PoseLandmark.RIGHT_SHOULDER]
@@ -1093,19 +1174,25 @@ def analyze_posture_and_gestures_sync(frames_dir: Path, confidence_results: list
             low_pct = (c_low / total_analyzed) * 100.0
             
             label_dist_str = f"{round(conf_pct)}% frames Confident, {round(neut_pct)}% Neutral, {round(low_pct)}% Low"
-            
+
             confidence_analysis_dict = {
                 'confidence_score': round(mean_score, 2),
                 'label_distribution': label_dist_str,
                 'frames_analyzed': total_analyzed,
-                'frames_skipped': no_detection_pose_count
+                'frames_skipped': no_detection_pose_count,
+                'wrist_visibility_mean': round(float(np.mean(wrist_vis_values)), 3) if wrist_vis_values else None,
+                'wrist_visible_frame_pct': round(100.0 * wrist_visible_frames / len(wrist_vis_values), 1) if wrist_vis_values else None,
+                'hip_visibility_mean': round(float(np.mean(hip_vis_values)), 3) if hip_vis_values else None,
             }
         else:
             confidence_analysis_dict = {
                 'confidence_score': 0.0,
                 'label_distribution': "0% frames Confident, 0% Neutral, 0% Low",
                 'frames_analyzed': 0,
-                'frames_skipped': no_detection_pose_count
+                'frames_skipped': no_detection_pose_count,
+                'wrist_visibility_mean': round(float(np.mean(wrist_vis_values)), 3) if wrist_vis_values else None,
+                'wrist_visible_frame_pct': round(100.0 * wrist_visible_frames / len(wrist_vis_values), 1) if wrist_vis_values else None,
+                'hip_visibility_mean': round(float(np.mean(hip_vis_values)), 3) if hip_vis_values else None,
             }
         confidence_results.append(confidence_analysis_dict)
 
@@ -1147,14 +1234,20 @@ def run_full_visual_analysis_sync(session_id: str, raw_video_path: Path, frames_
         posture=posture,
         gesture=gesture,
         head_movement=head_movement,
-        analyzed_at=datetime.now(timezone.utc)
+        analyzed_at=datetime.now(timezone.utc),
+        # Record the real sampling geometry so the UI never hardcodes it.
+        face_sampling_fps=settings.EYE_CONTACT_SAMPLING_FPS,
+        body_sampling_fps=settings.FRAME_SAMPLE_RATE_FPS,
     )
     
     confidence_data = confidence_container[0] if confidence_container else {
         'confidence_score': 0.0,
         'label_distribution': "0% frames Confident, 0% Neutral, 0% Low",
         'frames_analyzed': 0,
-        'frames_skipped': 0
+        'frames_skipped': 0,
+        'wrist_visibility_mean': None,
+        'wrist_visible_frame_pct': None,
+        'hip_visibility_mean': None,
     }
 
     return visual_result, confidence_data

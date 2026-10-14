@@ -121,7 +121,7 @@ export function InteractiveTranscript({ speechAnalysis }) {
       <MousePointerClick size={13} style={{ flexShrink: 0, marginTop: 2 }} />
       <span>
         <span style={{ background: '#fef3c7', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid #f59e0b', color: '#92400e', fontWeight: 700 }}>amber</span>
-        {' '}= filler · <span style={{ background: '#f3e8ff', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid #8b5cf6', color: '#6b21a8', fontWeight: 700 }}>purple</span> = repetition · ⏸ = long pause
+        {' '}= filler ·          <span style={{ background: 'var(--accent-light)', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid var(--accent)', color: 'var(--accent-contrast)', fontWeight: 700 }}>repetition</span>  = repetition · ⏸ = long pause
         {hasVideo ? ' — click any highlight to watch that moment' : ''}
       </span>
     </p>
@@ -147,24 +147,6 @@ export function InteractiveTranscript({ speechAnalysis }) {
       const mark = fillerAt.get(i) || repAt.get(i);
       const pause = pauseByWord.get(i);
 
-      if (pause) {
-        out.push(
-          <span
-            key={`pause-${key++}`}
-            title={hasVideo ? `Long pause ${fmt(pause.start_time)}–${fmt(pause.end_time)} — click to watch` : `Long pause (${Number(pause.duration).toFixed(1)}s)`}
-            onClick={() => handleSeek(pause.start_time, 'pause')}
-            style={{
-              display: 'inline-flex', alignItems: 'center', margin: '0 4px', padding: '0 8px',
-              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af',
-              borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, cursor: hasVideo ? 'pointer' : 'default',
-              verticalAlign: 'middle', lineHeight: '20px',
-            }}
-          >
-            ⏸ {Number(pause.duration).toFixed(1)}s
-          </span>
-        );
-      }
-
       const isFiller = mark?.kind === 'filler';
       const isRep = mark?.kind === 'rep';
       out.push(
@@ -182,7 +164,7 @@ export function InteractiveTranscript({ speechAnalysis }) {
               fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
             ...(isRep ? {
-              background: '#f3e8ff', borderBottom: '2px solid #8b5cf6', color: '#6b21a8',
+              background: '#eff6ff', borderBottom: '2px solid #0d9488', color: '#1e3a8a',
               fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
           }}
@@ -191,6 +173,27 @@ export function InteractiveTranscript({ speechAnalysis }) {
         </span>,
         ' '
       );
+
+      // The pause pill sits AFTER the word it follows: detect_long_pauses
+      // anchors a pause at words[i].end, i.e. the silence between word i and
+      // word i+1 (rendering it before word i was an off-by-one misalignment).
+      if (pause) {
+        out.push(
+          <span
+            key={`pause-${key++}`}
+            title={hasVideo ? `Long pause ${fmt(pause.start_time)}–${fmt(pause.end_time)} — click to watch` : `Long pause (${Number(pause.duration).toFixed(1)}s)`}
+            onClick={() => handleSeek(pause.start_time, 'pause')}
+            style={{
+              display: 'inline-flex', alignItems: 'center', margin: '0 4px', padding: '0 8px',
+              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af',
+              borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, cursor: hasVideo ? 'pointer' : 'default',
+              verticalAlign: 'middle', lineHeight: '20px',
+            }}
+          >
+            ⏸ {Number(pause.duration).toFixed(1)}s
+          </span>
+        );
+      }
     }
 
     return (
@@ -227,9 +230,9 @@ export function InteractiveTranscript({ speechAnalysis }) {
           onClick={() => handleSeek(t, sp.label)}
           title={hasVideo ? `"${sp.label}" — click to watch` : `"${sp.label}"`}
           style={{
-            background: sp.kind === 'filler' ? '#fef3c7' : '#f3e8ff',
-            color: sp.kind === 'filler' ? '#92400e' : '#6b21a8',
-            borderBottom: `2px solid ${sp.kind === 'filler' ? '#f59e0b' : '#8b5cf6'}`,
+            background: sp.kind === 'filler' ? '#fef3c7' : '#eff6ff',
+            color: sp.kind === 'filler' ? '#92400e' : '#1e3a8a',
+            borderBottom: `2px solid ${sp.kind === 'filler' ? '#f59e0b' : '#0d9488'}`,
             fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
           }}
         >

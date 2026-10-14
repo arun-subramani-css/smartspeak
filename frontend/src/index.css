@@ -1,49 +1,66 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-app: #f6f7fb;
-  --bg-subtle: #f8fafc;
+  /* ---- Design tokens: SmartSpeak Burgundy Design System ---- */
+  /* Warm off-white page, white surfaces, neutral & burgundy borders */
+  --bg-app: #f9f7f5;
+  --bg-subtle: #f5f2ee;
   --bg-surface: #ffffff;
-  --bg-surface-elevated: #f8fafc;
-  --bg-surface-hover: #f1f5f9;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #fcfbfa;
 
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --border-dashed: #b6c2d4;
+  --border-subtle: #e9e5e3;
+  --border-strong: #dcd6d2;
+  --border-dashed: #cbbebc;
 
-  --primary-purple: #7c3aed;
-  --primary-purple-hover: #6d28d9;
-  --primary-purple-light: #f3e8ff;
-  --primary-purple-border: #e9d5ff;
+  /* Primary accent: Deep Burgundy */
+  --accent: #970f22;
+  --accent-hover: #7e0c1b;
+  --accent-light: #fbedee;
+  --accent-border: #f5ccd0;
+  --accent-contrast: #610915;
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  /* Supporting accents */
+  --secondary-accent: #0d8878;
+  --secondary-accent-light: #e6f6f4;
+  --secondary-accent-border: #a8dfd7;
 
-  --green: #10b981;
-  --amber: #f59e0b;
-  --red: #ef4444;
-  --blue: #3b82f6;
-  --sky: #0369a1;
+  --text-primary: #111827;
+  --text-secondary: #586579;
+  --text-muted: #8492a6;
 
-  --status-active-bg: #ecfdf5;
-  --status-active-text: #059669;
-  --status-active-border: #a7f3d0;
+  --green: #079669;
+  --green-light: #ecfdf5;
+  --green-border: #a7f3d0;
+
+  --amber: #e8780b;
+  --amber-light: #fef7ec;
+  --amber-border: #fcd9b0;
+
+  --blue: #2878e7;
+  --blue-light: #edf4fe;
+  --blue-border: #bed6fa;
+
+  --red: #dc2626;
+
+  --status-active-bg: #fbedee;
+  --status-active-text: #970f22;
+  --status-active-border: #f5ccd0;
 
   --font-display: 'Plus Jakarta Sans', -apple-system, sans-serif;
   --font-sans: 'Inter', -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  --radius-xl: 16px;
+  --radius-xl: 18px;
   --radius-lg: 12px;
   --radius-md: 8px;
   --radius-sm: 6px;
   --radius-full: 9999px;
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
-  --shadow-card-hover: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 32px -8px rgba(15, 23, 42, 0.14);
-  --shadow-dropzone-hover: 0 0 0 4px rgba(124, 58, 237, 0.08);
-  --ring-focus: 0 0 0 3px rgba(124, 58, 237, 0.35);
+  --shadow-card: 0 1px 3px rgba(17, 24, 39, 0.04), 0 8px 24px -6px rgba(17, 24, 39, 0.05);
+  --shadow-card-hover: 0 4px 12px rgba(17, 24, 39, 0.06), 0 16px 32px -8px rgba(151, 15, 34, 0.08);
+  --shadow-dropzone-hover: 0 0 0 4px rgba(151, 15, 34, 0.08);
+  --ring-focus: 0 0 0 3px rgba(151, 15, 34, 0.28);
 }
 
 * {
@@ -64,8 +81,8 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   background-image:
-    radial-gradient(900px 420px at 15% -10%, rgba(124, 58, 237, 0.06), transparent 60%),
-    radial-gradient(900px 420px at 85% -10%, rgba(59, 130, 246, 0.05), transparent 60%);
+    radial-gradient(900px 380px at 10% -6%, rgba(151, 15, 34, 0.035), transparent 65%),
+    radial-gradient(850px 350px at 90% -6%, rgba(13, 136, 120, 0.03), transparent 60%);
   background-repeat: no-repeat;
 }
 
@@ -82,7 +99,7 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: var(--radius-sm);
 }
 
-.btn-purple:focus-visible,
+.btn-primary:focus-visible,
 .btn-light:focus-visible {
   box-shadow: var(--ring-focus);
 }
@@ -91,7 +108,7 @@ h1, h2, h3, h4, h5, h6 {
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--primary-purple);
+  background: var(--accent);
   color: #fff;
   padding: 10px 18px;
   border-radius: 0 0 var(--radius-md) 0;
@@ -128,8 +145,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* ============ Buttons ============ */
-.btn-purple {
-  background: linear-gradient(135deg, var(--primary-purple) 0%, #8b5cf6 100%);
+.btn-primary {
+  background: var(--accent);
   color: #ffffff;
   font-family: var(--font-display);
   font-weight: 600;
@@ -145,17 +162,17 @@ h1, h2, h3, h4, h5, h6 {
   transition: all 0.2s ease;
 }
 
-.btn-purple:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--primary-purple-hover) 0%, #7c3aed 100%);
-  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.32);
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: 0 4px 16px rgba(151, 15, 34, 0.28);
   transform: translateY(-1px);
 }
 
-.btn-purple:active:not(:disabled) {
+.btn-primary:active:not(:disabled) {
   transform: translateY(0);
 }
 
-.btn-purple:disabled {
+.btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -187,23 +204,23 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: var(--radius-lg);
   padding: 44px 24px;
   text-align: center;
-  background: #fafbff;
+  background: #fbfaf8;
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
 }
 
 .exact-dropzone:hover, .exact-dropzone.active {
-  border-color: var(--primary-purple);
-  background: #fcf9ff;
+  border-color: var(--accent);
+  background: var(--accent-light);
   box-shadow: var(--shadow-dropzone-hover);
   transform: scale(1.005);
 }
 
 /* ============ Info Boxes ============ */
 .info-box {
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   display: flex;
@@ -213,7 +230,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .info-box-icon {
-  color: var(--primary-purple);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -243,8 +260,74 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  background: #f1f5f9;
-  color: #475569;
+  background: #f1f0ec;
+  color: #44403c;
+}
+
+/* ---- Metric tooltip (info icon) ---- */
+.metric-tip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: help;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.metric-tip-btn:hover,
+.metric-tip-btn:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-light);
+}
+
+.metric-tip {
+  position: absolute;
+  z-index: 200;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, 80vw);
+  background: #1c1917;
+  color: #fafaf9;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  font-weight: 400;
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(28, 25, 23, 0.25);
+  cursor: auto;
+}
+
+.metric-tip strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.76rem;
+  color: #ffffff;
+}
+
+.metric-tip .tip-formula {
+  display: block;
+  margin-top: 5px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #bfdbfe;
+}
+
+.metric-tip .tip-limit {
+  display: block;
+  margin-top: 5px;
+  color: #fcd34d;
 }
 
 .badge-active {
@@ -255,9 +338,9 @@ h1, h2, h3, h4, h5, h6 {
   padding: 4px 12px;
 }
 
-.badge-purple-hero {
-  background: var(--primary-purple-light);
-  color: var(--primary-purple);
+.badge-hero {
+  background: var(--accent-light);
+  color: var(--accent);
   border-radius: var(--radius-full);
   padding: 4px 14px;
   font-size: 0.75rem;
@@ -277,7 +360,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .pro-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--primary-purple), #a78bfa);
+  background: linear-gradient(90deg, var(--accent), #60a5fa);
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
 }
@@ -393,6 +476,42 @@ h1, h2, h3, h4, h5, h6 {
   }
   .frames-grid {
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+  /* Two-column metric grids are set via inline styles in StatusTracker;
+     !important is the only way a stylesheet rule can beat inline style.
+     Collapsing to one column removes the horizontal page overflow seen at
+     phone widths (the min-content width of side-by-side metric cards is
+     wider than the viewport). */
+  .metrics-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* The sticky header's inline flex rows (brand+nav, profile picker) are
+     wider than a phone viewport; let them wrap into two rows instead of
+     pushing the nav links off-screen. */
+  .app-header .max-w-container {
+    flex-wrap: wrap !important;
+  }
+  .app-header .max-w-container > div:first-child {
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+  }
+  .app-header .badge-active {
+    display: none !important;
+  }
+  /* Nav links alone are ~326px wide; trim padding so they fit phone widths. */
+  .app-header nav a {
+    padding: 6px 9px !important;
+    font-size: 0.8rem !important;
+  }
+  /* The profile menu is 280px wide and anchored to the picker button with
+     position:absolute/right:0 — near the left edge on narrow phones it opens
+     clipped off-screen. Render it as a fixed sheet instead. */
+  .app-header [role="menu"] {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    top: calc(100% + 8px) !important;
   }
 }
 

@@ -15,20 +15,32 @@ from app.config import settings
 from app.db.mongodb import MongoDB
 from app.models.session import SessionDocument, SessionStatus
 from app.services.file_validator import validate_upload_file
+from app.services.profile_service import resolve_profile_id
 from app.services.video_processor import process_video_session
 
 logger = logging.getLogger(__name__)
 
 
 async def ingest_video_upload(
-    background_tasks: BackgroundTasks, video: UploadFile
+    background_tasks: BackgroundTasks,
+    video: UploadFile,
+    profile_id: str | None = None,
 ) -> tuple[str, int, datetime]:
     """Validate and persist one uploaded video, then schedule analysis.
 
+    profile_id scopes the new session to a person profile. Missing/empty
+    resolves to the reserved Unassigned profile (backward compatible for
+    clients that don't send one); an unknown id raises HTTP 400 — sessions
+    are never silently attached to an unrelated profile.
+
     Returns (session_id, file_size, upload_timestamp).
-    Raises HTTPException 400 (bad format/header), 413 (too large) or 500
-    (write failure) — the exact same errors as before the helper existed.
+    Raises HTTPException 400 (bad format/header/unknown profile), 413
+    (too large) or 500 (write failure) — the exact same errors as before the
+    helper existed, plus the new documented 400 for unknown profiles.
     """
+    # 0. Resolve the owning profile (validated before any file is staged)
+    resolved_profile_id = await resolve_profile_id(profile_id)
+
     # 1. Validate extension and container header
     ext = await validate_upload_file(video)
 
@@ -75,6 +87,7 @@ async def ingest_video_upload(
         content_type=video.content_type or f"video/{ext.lstrip('.')}",
         status=SessionStatus.UPLOADED,
         file_path=str(staging_file_path),
+        profile_id=resolved_profile_id,
     )
 
     sessions_col = MongoDB.get_collection("sessions")

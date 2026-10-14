@@ -65,12 +65,19 @@ class MockMongoDBCollection:
         return self._Cursor([d for d in self.docs.values() if matches(d)])
 
     async def insert_one(self, doc):
-        self.docs[doc["session_id"]] = doc.copy()
-        return MagicMock(inserted_id=doc["session_id"])
+        key = doc.get("session_id") or doc.get("profile_id")
+        self.docs[key] = doc.copy()
+        return MagicMock(inserted_id=key)
 
     async def find_one(self, query):
         session_id = query.get("session_id")
-        if not session_id or session_id not in self.docs:
+        if not session_id:
+            # Non-session query (e.g. profile name/id lookup): equality match.
+            for doc in self.docs.values():
+                if all(doc.get(k) == v for k, v in query.items()):
+                    return doc.copy()
+            return None
+        if session_id not in self.docs:
             return None
         doc = self.docs[session_id]
         for key, val in query.items():
@@ -890,3 +897,72 @@ def test_delivery_dynamics_full_pipeline_shape():
     assert "Energy curve" in names and "Rhythm variety" in names
     assert out["momentum_recovery"] is not None
     assert out["momentum_recovery"]["recoveries"][0]["ratio"] > 0
+
+
+# --------------------------------------------------------------------------- #
+# Pause-aware gesture correlation (C3 fix)
+# --------------------------------------------------------------------------- #
+
+def _gesture_insights(pauses, ranges, fillers=None):
+    from app.services.fusion_engine import correlate_speech_and_gestures
+    speech = {
+        "filler_words": fillers or [],
+        "long_pauses": pauses,
+        "repetitions": [],
+    }
+    visual = {"gesture": {"gesture_active_ranges": ranges}}
+    return correlate_speech_and_gestures(speech, visual)
+
+
+def test_gesture_inside_pause_never_labelled_fluent():
+    """A moment inside a detected pause must never be called fluent — a
+    single overlapping pause forces the 'speech stalls' classification."""
+    insights = _gesture_insights(
+        pauses=[{"start_time": 9.0, "end_time": 13.0, "duration": 4.0}],
+        ranges=[{"start_time": 10.0, "end_time": 12.0, "duration": 2.0}],
+    )
+    assert len(insights) == 1
+    assert "speech stalls" in insights[0].description
+    assert "fluent" not in insights[0].description
+    assert insights[0].events == ["gesture_active", "long_pause"]
+
+
+def test_gesture_partially_overlapping_pause_not_fluent():
+    insights = _gesture_insights(
+        pauses=[{"start_time": 9.0, "end_time": 13.0, "duration": 4.0}],
+        ranges=[{"start_time": 8.5, "end_time": 9.5, "duration": 1.0}],
+    )
+    assert len(insights) == 1
+    assert "speech stalls" in insights[0].description
+
+
+def test_gesture_touching_pause_boundary_still_fluent():
+    """Ending exactly when the pause starts is not *inside* the pause."""
+    insights = _gesture_insights(
+        pauses=[{"start_time": 9.0, "end_time": 13.0, "duration": 4.0}],
+        ranges=[{"start_time": 8.0, "end_time": 9.0, "duration": 1.0}],
+    )
+    assert len(insights) == 1
+    assert "fluent speech" in insights[0].description
+
+
+def test_two_near_pauses_without_overlap_still_stalls():
+    """Existing threshold behavior (>= 2 pauses near a gesture) is preserved."""
+    insights = _gesture_insights(
+        pauses=[
+            {"start_time": 2.0, "end_time": 3.5, "duration": 1.5},
+            {"start_time": 7.0, "end_time": 8.5, "duration": 1.5},
+        ],
+        ranges=[{"start_time": 5.0, "end_time": 6.0, "duration": 1.0}],
+    )
+    assert len(insights) == 1
+    assert "speech stalls" in insights[0].description
+
+
+def test_clean_gesture_near_nothing_is_fluent():
+    insights = _gesture_insights(
+        pauses=[],
+        ranges=[{"start_time": 5.0, "end_time": 6.0, "duration": 1.0}],
+    )
+    assert len(insights) == 1
+    assert "fluent speech" in insights[0].description

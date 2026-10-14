@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Upload, FileVideo, AlertCircle, Shield, Film, Waves, X, Loader2, ArrowRight, Video, Smartphone } from 'lucide-react';
 import { PracticeRecorder } from './PracticeRecorder';
 import { PhonePairPanel } from './PhonePairPanel';
+import { ProfileSelector } from './ProfileSelector';
+import { useProfiles } from '../ProfileContext';
 
 const MAX_SIZE_MB = 500;
 const ALLOWED_EXTENSIONS = ['.mp4', '.avi', '.mov', '.webm'];
 
-export function VideoUploader({ onUploadSuccess }) {
+export function VideoUploader({ onUploadSuccess, profileId }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -18,6 +20,19 @@ export function VideoUploader({ onUploadSuccess }) {
   const [pairMode, setPairMode] = useState(false);
   const autoPhoneRef = useRef(false); // one-shot: manual return must stick
   const fileInputRef = useRef(null);
+
+  // Required profile for every ingest flow (Part 1). The active profile
+  // (last-used, from ProfileContext) is the only assignable choice;
+  // "Unassigned" and "nothing selected" both count as not chosen, and the
+  // submit paths below are blocked until a real profile is selected. The
+  // profileId prop (passed by App) wins; without it the component falls
+  // back to the context's active profile so it also works standalone.
+  const profilesCtx = useProfiles();
+  const activeName = profilesCtx?.activeProfile?.name;
+  const resolvedProfileId = profileId ?? profilesCtx?.activeProfileId ?? null;
+  const assignableProfileId =
+    activeName && activeName.toLowerCase() === 'unassigned' ? null : resolvedProfileId;
+  const needsProfile = !assignableProfileId;
 
   // Auto-switch to the phone panel when no camera can possibly work here.
   useEffect(() => {
@@ -117,6 +132,13 @@ export function VideoUploader({ onUploadSuccess }) {
     const fileToUpload = fileOverride || selectedFile;
     if (!fileToUpload) return;
 
+    // Every submit path (dropzone CTA and the practice recorder) must carry
+    // a real profile — "Unassigned" is not a normal choice.
+    if (needsProfile) {
+      setErrorMessage('Choose a profile for this recording before starting the analysis.');
+      return;
+    }
+
     const validationError = validateFile(fileToUpload);
     if (validationError) {
       setErrorMessage(validationError);
@@ -129,6 +151,9 @@ export function VideoUploader({ onUploadSuccess }) {
 
     const formData = new FormData();
     formData.append('video', fileToUpload);
+    // Scope the new session to the chosen person profile (guaranteed
+    // assignable by the needsProfile guard above).
+    if (assignableProfileId) formData.append('profile_id', assignableProfileId);
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/v1/upload', true);
@@ -200,23 +225,67 @@ export function VideoUploader({ onUploadSuccess }) {
       )}
 
       {/* Header Row */}
-      <div className="pro-card-header">
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+      <div className="pro-card-header" style={{ padding: '28px 32px 24px' }}>
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 12px',
+              background: 'var(--accent-light)',
+              border: '1px solid var(--accent-border)',
+              borderRadius: 'var(--radius-full)',
+              fontSize: '0.75rem',
+              color: 'var(--accent)',
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+              marginBottom: 10,
+            }}
+          >
             Video Ingestion
+          </div>
+          <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
+            Video <span style={{ color: 'var(--accent)' }}>Ingestion</span>
           </h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
             Automated extraction & sampling pipeline
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="badge-pill">MAX 500 MB</span>
-          <span className="badge-pill">.MP4 / .AVI / .MOV / .WEBM</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' }}>
+            <span className="badge-pill" style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>MAX 500 MB</span>
+            <span className="badge-pill" style={{ fontWeight: 600, color: 'var(--text-muted)' }}>.MP4 / .AVI / .MOV / .WEBM</span>
+          </div>
+
+          {/* Clapperboard / Video illustration */}
+          <div
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: '12px',
+              background: 'var(--accent-light)',
+              color: 'var(--accent)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '1px solid var(--accent-border)',
+              flexShrink: 0,
+            }}
+          >
+            <Film size={26} />
+          </div>
         </div>
       </div>
 
       <div className="pro-card-body">
+        {/* Required profile — visible for upload, practice and phone pairing */}
+        <div style={{ marginBottom: 16 }}>
+          <ProfileSelector />
+        </div>
+
         {/* Mode toggle */}
         {!selectedFile && !isUploading && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
@@ -228,9 +297,9 @@ export function VideoUploader({ onUploadSuccess }) {
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 padding: '7px 16px', borderRadius: 999, fontSize: '0.82rem', fontWeight: 700,
                 cursor: 'pointer', transition: 'all 0.15s ease',
-                border: `1px solid ${mode === 'upload' ? 'var(--primary-purple)' : 'var(--border-subtle)'}`,
-                background: mode === 'upload' ? 'var(--primary-purple-light)' : '#ffffff',
-                color: mode === 'upload' ? 'var(--primary-purple)' : 'var(--text-muted)',
+                border: `1px solid ${mode === 'upload' ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                background: mode === 'upload' ? 'var(--accent-light)' : '#ffffff',
+                color: mode === 'upload' ? 'var(--accent)' : 'var(--text-muted)',
               }}
             >
               <Upload size={14} />
@@ -244,9 +313,9 @@ export function VideoUploader({ onUploadSuccess }) {
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 padding: '7px 16px', borderRadius: 999, fontSize: '0.82rem', fontWeight: 700,
                 cursor: 'pointer', transition: 'all 0.15s ease',
-                border: `1px solid ${mode === 'practice' ? 'var(--primary-purple)' : 'var(--border-subtle)'}`,
-                background: mode === 'practice' ? 'var(--primary-purple-light)' : '#ffffff',
-                color: mode === 'practice' ? 'var(--primary-purple)' : 'var(--text-muted)',
+                border: `1px solid ${mode === 'practice' ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                background: mode === 'practice' ? 'var(--accent-light)' : '#ffffff',
+                color: mode === 'practice' ? 'var(--accent)' : 'var(--text-muted)',
               }}
             >
               <Video size={14} />
@@ -264,11 +333,25 @@ export function VideoUploader({ onUploadSuccess }) {
           style={{ display: 'none' }}
         />
 
+        {/* Practice without a chosen profile: point back at the selector
+            instead of recording or minting a pairing token. */}
+        {mode === 'practice' && !selectedFile && needsProfile && (
+          <div role="status" style={{
+            padding: '14px 16px', background: 'var(--bg-subtle)',
+            border: '1px dashed var(--border-strong)', borderRadius: 'var(--radius-md)',
+            fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center',
+          }}>
+            Choose a profile above to practice, record or pair your phone — every
+            take is saved to that profile.
+          </div>
+        )}
+
         {/* Practice Mode — record in browser (or pair a phone), then reuse
             the exact upload flow */}
-        {mode === 'practice' && !selectedFile && (pairMode ? (
+        {mode === 'practice' && !selectedFile && !needsProfile && (pairMode ? (
           <PhonePairPanel
             onSessionReady={onUploadSuccess}
+            profileId={assignableProfileId}
             onCancel={() => setPairMode(false)}
           />
         ) : (
@@ -320,12 +403,12 @@ export function VideoUploader({ onUploadSuccess }) {
               width: '56px',
               height: '56px',
               borderRadius: '50%',
-              background: 'var(--primary-purple-light)',
+              background: 'var(--accent-light)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 16px',
-              color: 'var(--primary-purple)'
+              color: 'var(--accent)'
             }}>
               <Upload size={26} />
             </div>
@@ -335,7 +418,7 @@ export function VideoUploader({ onUploadSuccess }) {
             </h3>
 
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-              or <span style={{ color: 'var(--primary-purple)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>browse files</span> to select manually
+              or <span style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>browse files</span> to select manually
             </p>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '14px' }}>
               Tip: frame yourself from the waist up, with good lighting and minimal background noise, for the most accurate analysis.
@@ -357,11 +440,11 @@ export function VideoUploader({ onUploadSuccess }) {
                   width: '44px',
                   height: '44px',
                   borderRadius: '10px',
-                  background: 'var(--primary-purple-light)',
+                  background: 'var(--accent-light)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--primary-purple)'
+                  color: 'var(--accent)'
                 }}>
                   <FileVideo size={22} />
                 </div>
@@ -388,7 +471,7 @@ export function VideoUploader({ onUploadSuccess }) {
               <div style={{ marginTop: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text-secondary)' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Loader2 size={16} className="animate-spin" color="var(--primary-purple)" />
+                    <Loader2 size={16} className="animate-spin" color="var(--accent)" />
                     Uploading video stream...
                   </span>
                   <strong style={{ color: 'var(--text-primary)' }}>{uploadProgress}%</strong>
@@ -403,9 +486,9 @@ export function VideoUploader({ onUploadSuccess }) {
 
         {/* CTA — stable so it never flashes */}
         <button
-          className="btn-purple"
+          className="btn-primary"
           onClick={() => handleUpload()}
-          disabled={!selectedFile || isUploading}
+          disabled={!selectedFile || isUploading || needsProfile}
           style={{ width: '100%', padding: '14px', marginTop: '20px' }}
         >
           {isUploading ? (

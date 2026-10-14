@@ -14,12 +14,14 @@ from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Response, U
 
 from app.config import settings
 from app.models.pairing import (
+    PairingCreateRequest,
     PairingCreateResponse,
     PairingStatusResponse,
     PairingUploadResponse,
 )
 from app.services import pairing
 from app.services.ingest import ingest_video_upload
+from app.services.profile_service import profile_exists
 
 logger = logging.getLogger(__name__)
 
@@ -45,14 +47,25 @@ def _require_valid(token: str) -> pairing.PairingRecord:
 
 
 @router.post("/pairing", response_model=PairingCreateResponse, status_code=status.HTTP_201_CREATED)
-async def create_pairing():
+async def create_pairing(body: PairingCreateRequest | None = None):
     """Create a single-use pairing token (10-minute expiry) and the phone URL.
 
     phone_url is null when this machine isn't reachable on the LAN — the
     laptop UI must then show a warning instead of a QR code (localhost is
     never encoded).
+
+    Optional body {profile_id}: the phone upload lands in that profile.
+    An unknown profile is rejected here (400) so a token is never minted for
+    a session that couldn't be assigned. Existing no-body clients keep
+    working — their sessions go to Unassigned.
     """
-    rec = pairing.create_pairing()
+    profile_id = body.profile_id if body else None
+    if profile_id and not await profile_exists(profile_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unknown profile_id. Create the profile before pairing into it.",
+        )
+    rec = pairing.create_pairing(profile_id=profile_id)
     url = pairing.phone_url(rec.token)
     if url is None:
         logger.warning(
@@ -105,7 +118,9 @@ async def pairing_upload(
             detail="An upload for this pairing code is already in progress.",
         )
     try:
-        session_id, file_size, _ts = await ingest_video_upload(background_tasks, video)
+        session_id, file_size, _ts = await ingest_video_upload(
+            background_tasks, video, rec.profile_id
+        )
     except BaseException:
         # Validation/size/IO failure — nothing was linked, so the phone may
         # retry with the same token. BaseException also covers cancellation

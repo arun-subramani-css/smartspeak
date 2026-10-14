@@ -2,6 +2,12 @@
 from pydantic import BaseModel
 
 
+class PairingCreateRequest(BaseModel):
+    """Optional body for POST /pairing: which profile owns the session the
+    phone upload will create."""
+    profile_id: str | None = None
+
+
 class PairingCreateResponse(BaseModel):
     token: str
     # Frontend origin the phone should open (never localhost), or None when

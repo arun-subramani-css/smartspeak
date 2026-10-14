@@ -41,6 +41,9 @@ class PairingRecord:
     created_at: float
     status: str = STATUS_WAITING  # waiting | uploading | uploaded
     session_id: str | None = None
+    # Profile that will own the uploaded session (validated at token
+    # creation; None -> Unassigned at ingest time).
+    profile_id: str | None = None
 
 
 _store: dict[str, PairingRecord] = {}
@@ -109,9 +112,11 @@ class PairingTokenScrubFilter(logging.Filter):
         return True
 
 
-def create_pairing() -> PairingRecord:
+def create_pairing(profile_id: str | None = None) -> PairingRecord:
     _sweep()
-    rec = PairingRecord(token=secrets.token_urlsafe(32), created_at=_now())
+    rec = PairingRecord(
+        token=secrets.token_urlsafe(32), created_at=_now(), profile_id=profile_id
+    )
     _store[rec.token] = rec
     logger.info("Pairing created (%s).", token_log_prefix(rec.token))
     return rec

@@ -115,7 +115,7 @@ export function SessionCompare({ olderId, newerId, onOpenSession, onClose }) {
     <div className="pro-card animate-fade-in print-break-avoid" style={{ marginBottom: 24 }}>
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <GitCompare size={18} color="var(--primary-purple)" />
+          <GitCompare size={18} color="var(--accent)" />
           <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Session Comparison</h3>
         </div>
         {onClose && (
@@ -145,7 +145,7 @@ export function SessionCompare({ olderId, newerId, onOpenSession, onClose }) {
           </button>
 
           <div style={{ textAlign: 'center' }}>
-            <ArrowRight size={22} color="#a78bfa" />
+            <ArrowRight size={22} color="#60a5fa" />
             <div style={{
               fontSize: '1.5rem', fontWeight: 800, color: score_direction === 'same' ? '#cbd5e1' : dirColor === '#059669' ? '#6ee7b7' : '#fca5a5',
             }}>

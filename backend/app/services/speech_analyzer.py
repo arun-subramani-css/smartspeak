@@ -150,6 +150,16 @@ def _transcribe_with_faster_whisper(audio_path: Path, model_name: str, progress_
     vad_filter=True skips non-speech chunks (music, silence, noise) before the
     acoustic model runs, which both speeds up transcription and removes the
     classic Whisper hallucination-on-silence failure mode.
+
+    speech_pad_ms=2000 (VAD padding, documented A/B comparison):
+    faster-whisper's Silero VAD trimmed the beginning/end of speech with only
+    the default 0ms padding. On a stored session (105 words with
+    vad_filter=False), the production config returned just 41 words — the VAD
+    was discarding ~60% of the speech, cutting transcript coverage and
+    dragging every final-word timestamp away from the true audio duration.
+    With speech_pad_ms=2000 the same config returned the full 105 words,
+    matching vad_filter=False while keeping the hallucination protection.
+    The comparison runs are reproducible via scripts/vad_comparison.py.
     """
     model = _get_faster_model(model_name)
 
@@ -161,7 +171,12 @@ def _transcribe_with_faster_whisper(audio_path: Path, model_name: str, progress_
         condition_on_previous_text=settings.WHISPER_CONDITION_ON_PREVIOUS_TEXT,
         word_timestamps=True,
         vad_filter=True,
-        vad_parameters={"min_silence_duration_ms": 500},
+        vad_parameters={
+            "min_silence_duration_ms": 500,
+            # Keep 2s of context around detected speech so the VAD never
+            # clips the first/last words of an utterance (see docstring).
+            "speech_pad_ms": 2000,
+        },
         initial_prompt="Transcribe speech accurately including natural pauses and filler words like um and uh.",
     )
 
@@ -468,14 +483,23 @@ def detect_long_pauses(words: List[WordTimestamp], threshold: float = None) -> L
 def detect_repetitions(words: List[WordTimestamp]) -> List[RepetitionItem]:
     """
     Detects immediate single word repetitions and 2-4 word repeated phrase sequences.
+
+    Deduplicated across overlapping detection windows (regression-guarded):
+    one underlying repetition must yield exactly ONE event. Phrase candidates
+    are collected at every length (2-4), then accepted longest-first only when
+    neither their first-occurrence nor their repeat-occurrence span overlaps
+    an already-accepted span — so "the cat sat on the cat sat today" reports
+    the single 3-word repetition instead of stacking "the cat" + "cat sat" +
+    "the cat sat" events, while genuinely distinct repetitions (disjoint
+    spans) are all preserved.
     """
-    repetitions: List[RepetitionItem] = []
     if len(words) < 2:
-        return repetitions
+        return []
 
     cleaned_words = [clean_text(w.word) for w in words]
     n = len(cleaned_words)
-    seen_ranges = set()
+    single_repetitions: List[RepetitionItem] = []
+    single_covered = set()
 
     # 1. Immediate single-word repetitions (e.g. "the the")
     i = 0
@@ -486,7 +510,7 @@ def detect_repetitions(words: List[WordTimestamp]) -> List[RepetitionItem]:
             while j < n - 1 and cleaned_words[j] == cleaned_words[j + 1]:
                 count += 1
                 j += 1
-            repetitions.append(
+            single_repetitions.append(
                 RepetitionItem(
                     phrase=cleaned_words[i],
                     timestamp=round(words[i].start, 2),
@@ -494,36 +518,65 @@ def detect_repetitions(words: List[WordTimestamp]) -> List[RepetitionItem]:
                 )
             )
             for idx in range(i, j + 1):
-                seen_ranges.add(idx)
+                single_covered.add(idx)
             i = j + 1
         else:
             i += 1
 
     # 2. Repeated phrase sequences (2 to 4 words) within a short window (10s)
+    candidates: List[Tuple[int, int, int]] = []  # (phrase_length, first_idx, repeat_idx)
     for phrase_length in range(2, 5):
         for idx in range(n - (phrase_length * 2) + 1):
-            if any(k in seen_ranges for k in range(idx, idx + phrase_length)):
+            if any(k in single_covered for k in range(idx, idx + phrase_length)):
                 continue
 
             phrase_tokens = cleaned_words[idx: idx + phrase_length]
             if not all(phrase_tokens):
                 continue
-            phrase_str = " ".join(phrase_tokens)
 
             window_limit = words[idx].start + 10.0
             next_idx = idx + phrase_length
             while next_idx <= n - phrase_length and words[next_idx].start <= window_limit:
                 if cleaned_words[next_idx: next_idx + phrase_length] == phrase_tokens:
-                    repetitions.append(
-                        RepetitionItem(
-                            phrase=phrase_str,
-                            timestamp=round(words[idx].start, 2),
-                            count=2
-                        )
-                    )
+                    candidates.append((phrase_length, idx, next_idx))
                     break
                 next_idx += 1
 
+    # 3. Overlap-dedup: longest phrase wins; any candidate sharing an index
+    # span (first OR repeat occurrence) with an accepted repetition describes
+    # the same underlying repetition and is dropped.
+    accepted_spans: List[Tuple[int, int]] = [(idx, idx + 1) for idx in sorted(single_covered)]
+    # Collapse adjacent single-covered indices so run spans compare as units.
+    collapsed: List[Tuple[int, int]] = []
+    for start, end in sorted(accepted_spans):
+        if collapsed and start <= collapsed[-1][1]:
+            collapsed[-1] = (collapsed[-1][0], max(collapsed[-1][1], end))
+        else:
+            collapsed.append((start, end))
+    accepted_spans = collapsed
+
+    phrase_repetitions: List[RepetitionItem] = []
+
+    def _overlaps(span: Tuple[int, int]) -> bool:
+        s0, s1 = span
+        return any(s0 < o1 and o0 < s1 for (o0, o1) in accepted_spans)
+
+    for phrase_length, idx, repeat_idx in sorted(candidates, key=lambda c: (-c[0], c[1])):
+        first_span = (idx, idx + phrase_length)
+        repeat_span = (repeat_idx, repeat_idx + phrase_length)
+        if _overlaps(first_span) or _overlaps(repeat_span):
+            continue
+        phrase_repetitions.append(
+            RepetitionItem(
+                phrase=" ".join(cleaned_words[idx: idx + phrase_length]),
+                timestamp=round(words[idx].start, 2),
+                count=2,
+            )
+        )
+        accepted_spans.append(first_span)
+        accepted_spans.append(repeat_span)
+
+    repetitions = single_repetitions + phrase_repetitions
     repetitions.sort(key=lambda r: r.timestamp)
     return repetitions
 
@@ -613,7 +666,14 @@ async def process_speech_analysis_session(session_id: str) -> bool:
             long_pauses=long_pauses,
             repetitions=repetitions,
             analyzed_at=datetime.now(timezone.utc),
-            average_transcription_confidence=avg_confidence
+            average_transcription_confidence=avg_confidence,
+            # Record the analysis geometry actually used so the UI explains
+            # the real thresholds instead of a hardcoded guess.
+            long_pause_threshold_seconds=settings.LONG_PAUSE_THRESHOLD_SECONDS,
+            wpm_window_seconds=settings.WPM_WINDOW_SECONDS,
+            wpm_window_step_seconds=settings.WPM_WINDOW_STEP_SECONDS,
+            filler_vocabulary=list(settings.FILLER_WORDS),
+            whisper_model=settings.WHISPER_MODEL,
         )
 
         speech_dict = analysis_result.model_dump(mode="json")

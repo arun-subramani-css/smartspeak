@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from typing import Dict
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from app.db.database import Database
 from app.models.session import (
@@ -9,6 +11,7 @@ from app.models.session import (
     SessionStatus,
 )
 from app.services.fusion_engine import (
+    compute_composite_scores,
     generate_fusion_report_sync,
     get_previous_focus_goal,
     process_fusion_session,
@@ -21,105 +24,199 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/sessions", tags=["Feature Fusion"])
 
 
-@router.get("/{session_id}/fusion-report", response_model=FusionReportResponse)
-async def get_fusion_report(session_id: str, recompute: bool = False):
-    """
-    Returns the complete structured Feature Fusion and Mistake Detection report for a session.
+# --- Concurrency: one computation per session --------------------------------
+# The frontend polls status aggressively; without this lock, N concurrent GETs
+# for a session without a stored report could each start a full computation.
+_fusion_locks: Dict[str, asyncio.Lock] = {}
+
+
+def _lock_for(session_id: str) -> asyncio.Lock:
+    return _fusion_locks.setdefault(session_id, asyncio.Lock())
+
+
+# --- Background rewrite generation (never on the GET path) -------------------
+async def _generate_rewrites_task(session_id: str) -> None:
+    """Generate the AI rewrites for a stored report off the request path.
+
+    T5 model load + inference costs tens of seconds; the report itself
+    (scores, mistakes, plan) is already persisted, so clients get it
+    immediately and pick the rewrites up on a later poll (the session keeps
+    `rewrites_pending=True` while this runs). Always clears the flag so a
+    failed/empty run can't wedge clients in a polling loop.
     """
     sessions_col = Database.get_collection("sessions")
-    session = await sessions_col.find_one({"session_id": session_id})
-
-    if not session:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Session with ID '{session_id}' was not found."
-        )
-
-    fusion_data = session.get("fusion_report")
-    if fusion_data and not recompute:
-        # Backfill improvement_plan for reports stored before the plan existed,
-        # preserving the original scores and grafting only the new fields.
-        grafts = {}
-        if "improvement_plan" not in fusion_data and (
-            session.get("speech_analysis") is not None or session.get("visual_analysis") is not None
-        ):
-            try:
-                plan = compute_improvement_plan(session.get("speech_analysis"), session.get("visual_analysis"))
-                grafts["improvement_plan"] = [a.model_dump(mode="json") for a in plan]
-                grafts["focus_goal"] = pick_focus_goal(plan)
-            except Exception as exc:
-                logger.warning(f"Failed to backfill improvement plan for '{session_id}': {exc}")
-        if "delivery_dynamics" not in fusion_data and session.get("speech_analysis"):
-            try:
-                grafts["delivery_dynamics"] = compute_delivery_dynamics(session.get("speech_analysis"))
-            except Exception as exc:
-                logger.warning(f"Failed to backfill delivery dynamics for '{session_id}': {exc}")
-        if "rewrites" not in fusion_data and session.get("speech_analysis"):
-            try:
-                from app.services.rewrite_engine import generate_rewrites
-                mistakes = [MistakeItem(**m) for m in fusion_data.get("mistakes", [])]
-                # T5 inference is seconds of CPU — off the event loop.
-                items = await asyncio.to_thread(
-                    generate_rewrites, session.get("speech_analysis"), mistakes
-                )
-                grafts["rewrites"] = [r.model_dump(mode="json") for r in items]
-            except Exception as exc:
-                logger.warning(f"Failed to backfill rewrites for '{session_id}': {exc}")
-        if grafts:
-            fusion_data = {**fusion_data, **grafts}
-            await sessions_col.update_one(
-                {"session_id": session_id},
-                {"$set": {"fusion_report": fusion_data}}
-            )
-
-        return FusionReportResponse(
-            session_id=session["session_id"],
-            status=session["status"],
-            fusion_report=FusionReportResult(**fusion_data)
-        )
-
-    # If fusion report is not yet saved, check if session has analysis data
-    speech_data = session.get("speech_analysis")
-    visual_data = session.get("visual_analysis")
-    conf_data = session.get("confidence_analysis")
-
-    if speech_data is not None or visual_data is not None:
-        # Dynamically compute, store, and return using proportional re-weighting.
-        # Reports created before improvement_plan existed are lazily backfilled
-        # here because generate_fusion_report_sync always computes it.
-        previous_focus_goal = await get_previous_focus_goal(sessions_col, session_id)
-        # CPU-bound (scoring + T5 rewrite inference): keep the event loop free.
-        fusion_result = await asyncio.to_thread(
-            generate_fusion_report_sync,
-            speech_data, visual_data, conf_data,
-            previous_focus_goal=previous_focus_goal,
-        )
-        fusion_dict = fusion_result.model_dump(mode="json")
-        next_status = SessionStatus.FUSION_COMPLETE if (speech_data is not None and visual_data is not None) else session.get("status", SessionStatus.FUSION_COMPLETE)
+    try:
+        doc = await sessions_col.find_one({"session_id": session_id})
+        if not doc or not doc.get("fusion_report"):
+            return
+        speech = doc.get("speech_analysis")
+        fusion = dict(doc["fusion_report"])
+        mistakes = [m if isinstance(m, dict) else m for m in fusion.get("mistakes", [])]
+        rewrites = []
+        if speech is not None:
+            from app.services.rewrite_engine import generate_rewrites
+            mistake_items = [MistakeItem(**m) for m in mistakes]
+            # T5 inference: must not run on the event loop.
+            rewrites = await asyncio.to_thread(generate_rewrites, speech, mistake_items)
+        fusion["rewrites"] = [r.model_dump(mode="json") for r in rewrites]
         await sessions_col.update_one(
             {"session_id": session_id},
-            {
-                "$set": {
-                    "fusion_report": fusion_dict,
-                    "status": next_status,
-                    "error_reason": None
-                }
-            }
+            {"$set": {"fusion_report": fusion, "rewrites_pending": False}},
         )
-        return FusionReportResponse(
-            session_id=session["session_id"],
-            status=next_status,
-            fusion_report=fusion_result
-        )
+        logger.info("Rewrites attached for session %s (%d items).", session_id, len(rewrites))
+    except Exception:
+        logger.exception("Background rewrite generation failed for %s.", session_id)
+        try:
+            await sessions_col.update_one(
+                {"session_id": session_id}, {"$set": {"rewrites_pending": False}}
+            )
+        except Exception:
+            pass
 
-    current_status = session.get("status", "unknown")
-    raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail=(
-            f"Fusion report not available for session '{session_id}'. "
-            f"Current status is '{current_status}'. Analysis must complete first."
+
+@router.get("/{session_id}/fusion-report", response_model=FusionReportResponse)
+async def get_fusion_report(
+    session_id: str,
+    recompute: bool = False,
+    background_tasks: BackgroundTasks = None,
+):
+    """
+    Returns the complete structured Feature Fusion and Mistake Detection report for a session.
+
+    Cost policy (regression-guarded by tests):
+    - Reports are generated by the background pipeline (`process_fusion_session`,
+      auto-chained after analysis, or POST /{id}/fuse). This GET *retrieves*
+      the completed result; backfills for legacy reports are sub-millisecond
+      (improvement plan / delivery dynamics / score breakdown) or moved to a
+      background task (T5 rewrites) — never run inline.
+    - A per-session lock guarantees at most one computation per session even
+      when clients poll concurrently.
+    """
+    sessions_col = Database.get_collection("sessions")
+
+    async with _lock_for(session_id):
+        session = await sessions_col.find_one({"session_id": session_id})
+
+        if not session:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Session with ID '{session_id}' was not found."
+            )
+
+        fusion_data = session.get("fusion_report")
+        if fusion_data and not recompute:
+            grafts: dict = {}
+            pending = bool(session.get("rewrites_pending", False))
+            schedule_rewrites = False
+            has_speech = session.get("speech_analysis") is not None
+
+            # Backfill improvement_plan for reports stored before the plan existed,
+            # preserving the original scores and grafting only the new fields.
+            if "improvement_plan" not in fusion_data and (
+                has_speech or session.get("visual_analysis") is not None
+            ):
+                try:
+                    plan = compute_improvement_plan(session.get("speech_analysis"), session.get("visual_analysis"))
+                    grafts["improvement_plan"] = [a.model_dump(mode="json") for a in plan]
+                    grafts["focus_goal"] = pick_focus_goal(plan)
+                except Exception as exc:
+                    logger.warning(f"Failed to backfill improvement plan for '{session_id}': {exc}")
+            if "delivery_dynamics" not in fusion_data and has_speech:
+                try:
+                    grafts["delivery_dynamics"] = compute_delivery_dynamics(session.get("speech_analysis"))
+                except Exception as exc:
+                    logger.warning(f"Failed to backfill delivery dynamics for '{session_id}': {exc}")
+            # Score breakdown (explainability): cheap recompute from the stored
+            # analyses — always matches the production scoring implementation.
+            if "score_breakdown" not in fusion_data and (has_speech or session.get("visual_analysis") is not None):
+                try:
+                    scores = compute_composite_scores(
+                        session.get("speech_analysis"),
+                        session.get("visual_analysis"),
+                        session.get("confidence_analysis"),
+                    )
+                    grafts["score_breakdown"] = scores.get("score_breakdown", {})
+                except Exception as exc:
+                    logger.warning(f"Failed to backfill score breakdown for '{session_id}': {exc}")
+            # AI rewrites: the ONLY expensive piece. Schedule it in the
+            # background (guarded by the pending flag so concurrent polls
+            # don't stack duplicate T5 runs) instead of blocking this GET.
+            if "rewrites" not in fusion_data and not pending and has_speech and background_tasks is not None:
+                pending = True
+                schedule_rewrites = True
+
+            if grafts or schedule_rewrites:
+                update: dict = {}
+                if grafts:
+                    update["fusion_report"] = {**fusion_data, **grafts}
+                if schedule_rewrites:
+                    update["rewrites_pending"] = True
+                await sessions_col.update_one({"session_id": session_id}, {"$set": update})
+
+            if schedule_rewrites:
+                background_tasks.add_task(_generate_rewrites_task, session_id)
+
+            report = FusionReportResult(**(fusion_data if not grafts else {**fusion_data, **grafts}))
+            return FusionReportResponse(
+                session_id=session["session_id"],
+                status=session["status"],
+                fusion_report=report,
+                rewrites_pending=pending,
+            )
+
+        # If fusion report is not yet saved, check if session has analysis data
+        speech_data = session.get("speech_analysis")
+        visual_data = session.get("visual_analysis")
+        conf_data = session.get("confidence_analysis")
+
+        if speech_data is not None or visual_data is not None:
+            # Compute WITHOUT the T5 rewrites (they are scheduled below), so
+            # this path stays millisecond-fast: scores, mistakes, correlation,
+            # improvement plan and delivery dynamics are all cheap.
+            previous_focus_goal = await get_previous_focus_goal(
+                sessions_col, session_id, profile_id=session.get("profile_id")
+            )
+            fusion_result = await asyncio.to_thread(
+                generate_fusion_report_sync,
+                speech_data, visual_data, conf_data,
+                previous_focus_goal=previous_focus_goal,
+                include_rewrites=False,
+            )
+            fusion_dict = fusion_result.model_dump(mode="json")
+            next_status = SessionStatus.FUSION_COMPLETE if (speech_data is not None and visual_data is not None) else session.get("status", SessionStatus.FUSION_COMPLETE)
+
+            rewrites_pending = False
+            update = {
+                "fusion_report": fusion_dict,
+                "status": next_status,
+                "error_reason": None,
+            }
+            if speech_data is not None and background_tasks is not None:
+                rewrites_pending = True
+                update["rewrites_pending"] = True
+
+            await sessions_col.update_one(
+                {"session_id": session_id},
+                {"$set": update},
+            )
+            if rewrites_pending:
+                background_tasks.add_task(_generate_rewrites_task, session_id)
+
+            return FusionReportResponse(
+                session_id=session["session_id"],
+                status=next_status,
+                fusion_report=fusion_result,
+                rewrites_pending=rewrites_pending,
+            )
+
+        current_status = session.get("status", "unknown")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Fusion report not available for session '{session_id}'. "
+                f"Current status is '{current_status}'. Analysis must complete first."
+            )
         )
-    )
 
 
 @router.post("/{session_id}/fuse", status_code=status.HTTP_202_ACCEPTED)

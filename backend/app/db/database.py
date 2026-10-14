@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import logging
 import shutil
@@ -77,7 +78,11 @@ class LocalAsyncCollection:
     async collection interface. Stores sessions in JSON format locally.
     """
 
-    def __init__(self, storage_path: Optional[Path] = None):
+    def __init__(
+        self,
+        storage_path: Optional[Path] = None,
+        key_field: str = "session_id",
+    ):
         if storage_path is None:
             storage_path = settings.base_storage_path / "sessions.json"
             fallback_path = settings.base_storage_path / "db_fallback.json"
@@ -90,6 +95,7 @@ class LocalAsyncCollection:
                 except Exception as e:
                     logger.warning(f"Failed to copy legacy fallback file: {e}")
 
+        self._key_field = key_field
         self._storage_file = storage_path.resolve()
         self._storage_file.parent.mkdir(parents=True, exist_ok=True)
         self._store: Dict[str, Dict[str, Any]] = {}
@@ -126,11 +132,11 @@ class LocalAsyncCollection:
         pass
 
     async def insert_one(self, doc: Dict[str, Any]):
-        session_id = doc.get("session_id")
-        if session_id:
-            self._store[session_id] = doc.copy()
+        doc_key = doc.get(self._key_field)
+        if doc_key:
+            self._store[doc_key] = doc.copy()
             self._save_to_disk()
-        return type("InsertResult", (), {"inserted_id": session_id})()
+        return type("InsertResult", (), {"inserted_id": doc_key})()
 
     @staticmethod
     def _resolve_dotted(doc: Dict[str, Any], key: str) -> Any:
@@ -150,6 +156,11 @@ class LocalAsyncCollection:
                     return False
                 if "$in" in v and doc_val not in v["$in"]:
                     return False
+                if "$regex" in v:
+                    pattern = v["$regex"]
+                    flags = re.IGNORECASE if v.get("$options") == "i" else 0
+                    if not re.search(pattern, str(doc_val or ""), flags):
+                        return False
                 if "$lt" in v:
                     target = v["$lt"]
                     if doc_val is None:
@@ -190,9 +201,9 @@ class LocalAsyncCollection:
 
     async def find_one(self, query: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         self._load_from_disk()
-        session_id = query.get("session_id")
-        if session_id and len(query) == 1 and session_id in self._store:
-            return self._store[session_id].copy()
+        doc_key = query.get(self._key_field)
+        if doc_key and len(query) == 1 and doc_key in self._store:
+            return self._store[doc_key].copy()
 
         for doc in self._store.values():
             if self._matches_query(doc, query):
@@ -202,7 +213,7 @@ class LocalAsyncCollection:
     async def update_one(self, query: Dict[str, Any], update: Dict[str, Any]):
         matched_doc = await self.find_one(query)
         if matched_doc and "$set" in update:
-            target_id = matched_doc.get("session_id")
+            target_id = matched_doc.get(self._key_field)
             if target_id and target_id in self._store:
                 self._store[target_id].update(update["$set"])
                 self._save_to_disk()
@@ -211,10 +222,10 @@ class LocalAsyncCollection:
 
     async def delete_one(self, query: Dict[str, Any]):
         matched_doc = await self.find_one(query)
-        if matched_doc and "session_id" in matched_doc:
-            session_id = matched_doc["session_id"]
-            if session_id in self._store:
-                del self._store[session_id]
+        if matched_doc and self._key_field in matched_doc:
+            target_id = matched_doc[self._key_field]
+            if target_id in self._store:
+                del self._store[target_id]
                 self._save_to_disk()
                 return type("DeleteResult", (), {"deleted_count": 1})()
         return type("DeleteResult", (), {"deleted_count": 0})()
@@ -249,22 +260,47 @@ class Database:
     db: Optional[Any] = None
     collection: Optional[LocalAsyncCollection] = None
     fallback_collection: Optional[LocalAsyncCollection] = None
+    # Named collections: each logical collection ("sessions", "profiles", ...)
+    # gets its own JSON file and document key field, so person-profile data
+    # never interleaves with session documents.
+    collections: Dict[str, LocalAsyncCollection] = {}
+
+    # Document key per collection. "sessions" was the original (and only)
+    # collection; "profiles" is keyed by profile_id. Any future collection
+    # defaults to session_id-style keys unless added here.
+    KEY_FIELDS: Dict[str, str] = {
+        "sessions": "session_id",
+        "profiles": "profile_id",
+    }
+
+    @classmethod
+    def _new_collection(cls, name: str) -> LocalAsyncCollection:
+        key_field = cls.KEY_FIELDS.get(name, "session_id")
+        if name == "sessions":
+            # Default path preserves the legacy db_fallback.json migration.
+            return LocalAsyncCollection(key_field=key_field)
+        return LocalAsyncCollection(
+            storage_path=settings.base_storage_path / f"{name}.json",
+            key_field=key_field,
+        )
 
     @classmethod
     async def connect(cls):
         """Initialize local persistent document store."""
-        if cls.collection is None:
-            cls.collection = LocalAsyncCollection()
+        if not cls.collections:
+            cls.collection = cls._new_collection("sessions")
+            cls.collections = {"sessions": cls.collection}
             cls.fallback_collection = cls.collection
             logger.info("Local document database initialized successfully (offline & self-contained).")
 
     @classmethod
     async def close(cls):
         """Cleanly close database connections."""
-        if cls.collection:
-            cls.collection._save_to_disk()
+        for col in cls.collections.values():
+            col._save_to_disk()
         cls.collection = None
         cls.fallback_collection = None
+        cls.collections = {}
         cls.client = None
         cls.db = None
         logger.info("Local database closed.")
@@ -272,10 +308,18 @@ class Database:
     @classmethod
     def get_collection(cls, name: str = "sessions") -> LocalAsyncCollection:
         """
-        Return the local async collection instance.
+        Return the local async collection instance for `name`. Each named
+        collection persists to its own JSON file (sessions.json,
+        profiles.json, ...) so documents with different schemas do not mix.
         """
-        if cls.collection is None:
-            cls.collection = LocalAsyncCollection()
-            cls.fallback_collection = cls.collection
-        return cls.collection
+        if name in cls.collections:
+            return cls.collections[name]
+        if name == "sessions":
+            if cls.collection is None:
+                cls.collection = cls._new_collection("sessions")
+                cls.fallback_collection = cls.collection
+            cls.collections["sessions"] = cls.collection
+            return cls.collection
+        cls.collections[name] = cls._new_collection(name)
+        return cls.collections[name]
 

@@ -208,3 +208,100 @@ async def test_speech_analysis_overwrite_on_rerun(mock_mongodb, monkeypatch):
 
     if audio_file.exists():
         audio_file.unlink()
+
+
+# --------------------------------------------------------------------------- #
+# Repetition deduplication across overlapping detection windows (C2 fix)
+# --------------------------------------------------------------------------- #
+
+def _words(tokens, start=0.0, step=0.5):
+    out = []
+    t = start
+    for tok in tokens:
+        out.append(WordTimestamp(word=tok, start=round(t, 2), end=round(t + 0.3, 2)))
+        t += step
+    return out
+
+
+def test_detect_long_pauses_threshold_boundaries():
+    """A gap of exactly the threshold counts as a long pause; just under does not."""
+    exact = [
+        WordTimestamp(word="one", start=0.0, end=1.0),
+        WordTimestamp(word="two", start=3.0, end=3.4),   # gap exactly 2.0s
+    ]
+    just_under = [
+        WordTimestamp(word="one", start=0.0, end=1.0),
+        WordTimestamp(word="two", start=2.99, end=3.4),  # gap 1.99s
+    ]
+    assert len(detect_long_pauses(exact, threshold=2.0)) == 1
+    assert len(detect_long_pauses(just_under, threshold=2.0)) == 0
+
+    # Pauses never extend past the transcript: boundaries come from real word times.
+    pauses = detect_long_pauses(exact, threshold=2.0)
+    assert pauses[0].start_time == 1.0
+    assert pauses[0].end_time == 3.0
+
+
+def test_detect_repetitions_overlapping_windows_single_event():
+    """One underlying repetition must yield exactly one event, not one per
+    overlapping phrase window ("the cat" + "cat sat" + "the cat sat")."""
+    words = _words(["the", "cat", "sat", "on", "the", "cat", "sat", "today"])
+    reps = detect_repetitions(words)
+
+    assert len(reps) == 1, f"expected 1 deduplicated event, got {[r.phrase for r in reps]}"
+    assert reps[0].phrase == "the cat sat"
+    assert reps[0].count == 2
+    assert reps[0].timestamp == 0.0
+
+
+def test_detect_repetitions_keeps_distinct_repetitions():
+    """Dedup must not swallow genuinely separate repetitions (disjoint spans)."""
+    words = _words(["so", "so", "i", "agree", "and", "so", "so", "i", "agree"])
+    reps = detect_repetitions(words)
+
+    phrases = [r.phrase for r in reps]
+    assert phrases.count("so") == 2, "the two separate 'so so' runs are distinct events"
+    assert "i agree" in phrases
+    assert len(reps) == 3
+    # Chronological order preserved.
+    assert [r.timestamp for r in reps] == sorted(r.timestamp for r in reps)
+
+
+def test_detect_repetitions_longest_phrase_wins_when_overlapping():
+    words = _words(["in", "my", "opinion", "i", "think", "in", "my", "opinion", "today"])
+    reps = detect_repetitions(words)
+    # 'in my opinion' (len 3) is the informative event; 'my opinion'/'opinion i'
+    # windows overlapping the same occurrences must not stack.
+    assert len(reps) == 1
+    assert reps[0].phrase == "in my opinion"
+
+
+# --------------------------------------------------------------------------- #
+# VAD configuration regression (B2 fix: speech_pad_ms keeps speech)
+# --------------------------------------------------------------------------- #
+
+def test_faster_whisper_vad_config_keeps_speech(monkeypatch, tmp_path):
+    """Production transcription config: VAD on (hallucination protection) but
+    with 2s speech padding so detected speech is never clipped — the padding
+    that the documented A/B comparison showed restores full word coverage."""
+    import types
+    from app.services import speech_analyzer as sa
+
+    captured = {}
+
+    class _StubModel:
+        def transcribe(self, path, **kwargs):
+            captured.update(kwargs)
+            return [], types.SimpleNamespace(duration=5.0)
+
+    monkeypatch.setattr(sa, "_get_faster_model", lambda name: _StubModel())
+    audio = tmp_path / "audio.wav"
+    audio.write_bytes(b"RIFF")
+
+    text, words_out = sa._transcribe_with_faster_whisper(audio, "small")
+
+    assert captured["vad_filter"] is True
+    assert captured["vad_parameters"]["speech_pad_ms"] == 2000
+    assert captured["vad_parameters"]["min_silence_duration_ms"] == 500
+    assert text == ""
+    assert words_out == []

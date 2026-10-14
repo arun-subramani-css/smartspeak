@@ -119,7 +119,7 @@ export function ReportVideoPlayer() {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <span style={{ color: '#e2e8f0', fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Video size={16} color="#a78bfa" />
+          <Video size={16} color="#60a5fa" />
           Session Video
           <span style={{ fontWeight: 400, color: '#94a3b8', fontSize: '0.75rem' }}>
             — click any highlighted moment below to jump here
@@ -193,7 +193,7 @@ export function ReportVideoPlayer() {
         >
           <div style={{
             width: duration ? `${(current / duration) * 100}%` : '0%',
-            height: '100%', background: 'linear-gradient(90deg, #7c3aed, #a78bfa)', borderRadius: 4,
+            height: '100%', background: 'linear-gradient(90deg, #1d4ed8, #60a5fa)', borderRadius: 4,
             transition: 'width 0.15s linear', pointerEvents: 'none',
           }} />
         </div>

@@ -42,7 +42,7 @@ const cardStyle = {
   textAlign: 'center',
 };
 
-export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFAULT_POLL_MS }) {
+export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFAULT_POLL_MS, profileId }) {
   const [pair, setPair] = useState(null); // { token, phone_url, expires_in, status }
   const [phase, setPhase] = useState('creating');
   // phases: creating | waiting | uploading | uploaded | expired | invalid | no-lan | error
@@ -64,7 +64,16 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
     setErrorMsg('');
     setPhase('creating');
     try {
-      const data = await apiFetch('/api/v1/pairing', { method: 'POST' });
+      // profileId is validated server-side (unknown ids are rejected with 400
+      // before a token is minted); omitted → the phone upload lands in the
+      // documented Unassigned default.
+      const data = profileId
+        ? await apiFetch('/api/v1/pairing', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ profile_id: profileId }),
+          })
+        : await apiFetch('/api/v1/pairing', { method: 'POST' });
       setPair(data);
       const originReachable = !isLoopbackOrigin(window.location.origin);
       setPhase(data.phone_url || originReachable ? 'waiting' : 'no-lan');
@@ -72,7 +81,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
       setErrorMsg(err?.message || 'Could not reach the SmartSpeak server.');
       setPhase('error');
     }
-  }, [stopPolling]);
+  }, [stopPolling, profileId]);
 
   // Create exactly once per mount (ref guard: StrictMode's second effect
   // invocation must not mint an orphan token).
@@ -158,8 +167,8 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
   return (
     <div role="region" aria-label="Pair your phone camera" style={cardStyle}>
       <div style={{
-        width: 56, height: 56, borderRadius: '50%', background: 'var(--primary-purple-light)',
-        color: 'var(--primary-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-light)',
+        color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
         margin: '0 auto 14px',
       }}>
         <Smartphone size={26} />
@@ -181,7 +190,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             {errorMsg}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <button type="button" className="btn-purple" onClick={createPair}>
+            <button type="button" className="btn-primary" onClick={createPair}>
               <RefreshCw size={15} />
               <span>Try again</span>
             </button>
@@ -206,7 +215,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             Network URL Vite prints (e.g. http://192.168.x.x:5173).
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <button type="button" className="btn-purple" onClick={createPair}>
+            <button type="button" className="btn-primary" onClick={createPair}>
               <RefreshCw size={15} />
               <span>Try again</span>
             </button>
@@ -227,7 +236,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
               : 'The code was cancelled or already used. Generate a fresh one and scan it again.'}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <button type="button" className="btn-purple" onClick={handleRegenerate}>
+            <button type="button" className="btn-primary" onClick={handleRegenerate}>
               <RefreshCw size={15} />
               <span>New QR code</span>
             </button>
@@ -275,7 +284,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             )}
             {phase === 'uploading' && (
               <>
-                <Loader2 size={16} className="animate-spin" color="var(--primary-purple)" />
+                <Loader2 size={16} className="animate-spin" color="var(--accent)" />
                 Uploading from your phone…
               </>
             )}
