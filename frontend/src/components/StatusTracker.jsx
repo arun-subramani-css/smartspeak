@@ -16,6 +16,7 @@ import { VisualSection } from './report/VisualSection';
 import { SourceMedia } from './report/SourceMedia';
 import { DeliveryDynamics } from './report/DeliveryDynamics';
 import { TakeRating } from './report/TakeRating';
+import { LiveVsFinal } from './report/LiveVsFinal';
 
 // Helpers kept importable from here for existing callers and tests.
 export { rewriteFor, formatTimeMSS, groupFeedbackItems } from './report/shared';
@@ -478,6 +479,14 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 {fusionReport && (
                   <>
                     <ScorePanel fusionReport={fusionReport} />
+
+                    {/* Live takes only: how close the live estimate came. */}
+                    <LiveVsFinal
+                      estimate={statusData?.live_estimate}
+                      fusionReport={fusionReport}
+                      speechAnalysis={speechAnalysis}
+                      visualAnalysis={visualAnalysis}
+                    />
 
                     {/* Session timeline — where in the take each moment happened */}
                     {speechAnalysis && visualAnalysis && (

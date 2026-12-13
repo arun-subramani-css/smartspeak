@@ -346,6 +346,7 @@ Standard weights normalized across active components:
 - **Performance (laptop CPU, measured):** frame 56 ms median / 92 ms p95 (budget 250 ms); 3 s audio chunk 0.9 s median / 1.3 s max; snapshot 56 ms; warm-up ~9 s once per take (MediaPipe, spaCy, Whisper), hidden behind "Preparing live analysis".
 - **Frontend (`LivePractice.jsx`):** Analyze page third mode. MediaRecorder records the full take concurrently; on stop the file goes through the normal upload, so the full report is always produced. Vite proxies `/api` with `ws: true`.
 - **Caveat:** live numbers are an estimate (sparser sampling, chunk boundaries can split words); the full report is authoritative.
+- **Live vs final:** the upload of a live take carries the last snapshot as the `live_estimate` form field. `services/live_estimate.py` keeps only the index, grade, verbal/non-verbal scores, elapsed and four metrics (wpm, fillers, eye_contact, posture), clamps them, and drops anything malformed without failing the upload. It is stored on the session and returned by `GET /sessions/{id}/status`; the report's `LiveVsFinal` card (under the score) shows live, final and the difference per measure.
 
 ## 8e. PRACTICE DRILLS
 

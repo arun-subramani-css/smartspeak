@@ -235,6 +235,7 @@ export async function mockApi(page, { activeProfile = 'p-alice', state = labelSt
         return json(route, {
           ...row, content_type: 'video/mp4', audio_path: null, frame_count: 20, has_speech_analysis: true,
           has_visual_analysis: true, has_fusion_report: true, media_deleted: true, retention_days: 30,
+          live_estimate: (state.liveEstimates || {})[id] || null,
         });
       }
       if (rest === 'video/status') return json(route, { available: false });

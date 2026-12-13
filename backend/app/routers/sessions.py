@@ -206,4 +206,5 @@ async def get_session_status(session_id: str):
         speech_progress=session.get("speech_progress") or None,
         visual_progress=session.get("visual_progress") or None,
         retention_days=settings.RETENTION_DAYS,
+        live_estimate=session.get("live_estimate"),
     )

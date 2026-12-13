@@ -25,6 +25,7 @@ async def ingest_video_upload(
     background_tasks: BackgroundTasks,
     video: UploadFile,
     profile_id: str | None = None,
+    live_estimate: dict | None = None,
 ) -> tuple[str, int, datetime]:
     """Validate and persist one uploaded video, then schedule analysis.
 
@@ -88,6 +89,7 @@ async def ingest_video_upload(
         status=SessionStatus.UPLOADED,
         file_path=str(staging_file_path),
         profile_id=resolved_profile_id,
+        live_estimate=live_estimate,
     )
 
     sessions_col = MongoDB.get_collection("sessions")

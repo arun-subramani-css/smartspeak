@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, statu
 
 from app.models.session import SessionStatus, UploadResponse
 from app.services.ingest import ingest_video_upload
+from app.services.live_estimate import parse_live_estimate
 
 router = APIRouter(prefix="/api/v1", tags=["Video Upload"])
 
@@ -13,6 +14,10 @@ async def upload_video(
     profile_id: str | None = Form(
         default=None,
         description="Person profile that owns this session. Omitted/empty assigns the session to the Unassigned profile.",
+    ),
+    live_estimate: str | None = Form(
+        default=None,
+        description="JSON of the last live-practice snapshot, sent with a live take. Malformed values are ignored.",
     ),
 ):
     """
@@ -32,7 +37,9 @@ async def upload_video(
             detail="No file provided or empty filename.",
         )
 
-    session_id, file_size, upload_now = await ingest_video_upload(background_tasks, video, profile_id)
+    session_id, file_size, upload_now = await ingest_video_upload(
+        background_tasks, video, profile_id, live_estimate=parse_live_estimate(live_estimate)
+    )
 
     return UploadResponse(
         session_id=session_id,

@@ -345,6 +345,9 @@ class SessionDocument(SessionBase):
     # analytics (speech/visual/fusion, metrics, trends) are preserved; only
     # audio/video/frame files are gone.
     media_deleted: bool = False
+    # Last live-practice snapshot sent with a live take's upload
+    # (app/services/live_estimate.py). None for every other upload.
+    live_estimate: dict | None = None
 
 
 # --- Response Models ---
@@ -385,6 +388,9 @@ class StatusResponse(BaseModel):
     # Media retention window in force, so the UI can say exactly when
     # video/audio/frames were (or will be) removed.
     retention_days: int | None = None
+    # What live practice estimated while the take was recorded, for the
+    # report's live-vs-final comparison. None unless it was a live take.
+    live_estimate: dict | None = None
 
 
 class SpeechAnalysisResponse(BaseModel):

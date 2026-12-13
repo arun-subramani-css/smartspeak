@@ -95,8 +95,10 @@ export function LivePractice({ onRecordingReady, onCancel, onCameraUnavailable }
   const { phase, error, snapshot } = live;
 
   const stop = async () => {
-    const { file } = await live.stop();
-    if (file && onRecordingReady) onRecordingReady(file);
+    const { file, final } = await live.stop();
+    // The last live snapshot goes along with the upload so the report can
+    // compare the live estimate with the final score.
+    if (file && onRecordingReady) onRecordingReady(file, final || snapshot);
   };
 
   const cancel = () => {

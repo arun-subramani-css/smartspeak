@@ -129,7 +129,7 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
     }
   };
 
-  const handleUpload = (fileOverride) => {
+  const handleUpload = (fileOverride, liveEstimate = null) => {
     const fileToUpload = fileOverride || selectedFile;
     if (!fileToUpload) return;
 
@@ -155,6 +155,14 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
     // Scope the new session to the chosen person profile (guaranteed
     // assignable by the needsProfile guard above).
     if (assignableProfileId) formData.append('profile_id', assignableProfileId);
+    // Live takes carry their last live snapshot (the server keeps only the
+    // fields the report compares).
+    if (liveEstimate && typeof liveEstimate.smartspeak_index === 'number') {
+      const { smartspeak_index, grade, verbal_score, non_verbal_score, elapsed, metrics } = liveEstimate;
+      formData.append('live_estimate', JSON.stringify({
+        smartspeak_index, grade, verbal_score, non_verbal_score, elapsed, metrics,
+      }));
+    }
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/v1/upload', true);
@@ -319,11 +327,11 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
         {/* Live practice — scored while recording, then the normal upload */}
         {mode === 'live' && !selectedFile && !needsProfile && (
           <LivePractice
-            onRecordingReady={(file) => {
+            onRecordingReady={(file, liveEstimate) => {
               setMode('upload');
               setSelectedFile(file);
               setErrorMessage('');
-              handleUpload(file);
+              handleUpload(file, liveEstimate);
             }}
             onCancel={() => setMode('upload')}
           />

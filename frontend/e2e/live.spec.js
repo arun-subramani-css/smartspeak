@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi } from './mockApi.js';
+import { mockApi, labelState } from './mockApi.js';
 
 // Fake camera + microphone so the live flow runs headless.
 test.use({
@@ -11,11 +11,18 @@ test('live practice streams frames and audio, shows the running score, then uplo
   test.setTimeout(45000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await mockApi(page);
+  const state = labelState();
+  await mockApi(page, { state });
 
   let uploaded = null;
+  let liveEstimate = null;
   await page.route('**/api/v1/upload', async (route) => {
-    uploaded = route.request().postDataBuffer()?.length || 0;
+    const body = route.request().postDataBuffer() || Buffer.alloc(0);
+    uploaded = body.length;
+    // The multipart body carries the last live snapshot as a JSON field.
+    const match = body.toString('latin1').match(/name="live_estimate"\r\n\r\n([^\r]*)\r\n/);
+    liveEstimate = match ? JSON.parse(match[1]) : null;
+    state.liveEstimates = { 's-3': liveEstimate };
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ session_id: 's-3', status: 'uploaded' }) });
   });
 
@@ -38,7 +45,10 @@ test('live practice streams frames and audio, shows the running score, then uplo
       if (msg.type === 'audio') seen.audio += 1;
       if (msg.type === 'stop') {
         seen.stop += 1;
-        ws.send(JSON.stringify({ type: 'final', elapsed: 4, smartspeak_index: 70.1, grade: 'Polished', metrics: {}, transcript_tail: [], mistakes: [], nudges: [] }));
+        ws.send(JSON.stringify({
+          type: 'final', elapsed: 4, smartspeak_index: 70.1, grade: 'Polished',
+          metrics: { wpm: 150, fillers: 1, eye_contact: 74, posture: 90 }, transcript_tail: [], mistakes: [], nudges: [],
+        }));
       }
     });
   });
@@ -60,5 +70,14 @@ test('live practice streams frames and audio, shows the running score, then uplo
   expect(seen.frame).toBeGreaterThan(5);
   expect(seen.stop).toBe(1);
   expect(uploaded).toBeGreaterThan(1000);
+  expect(liveEstimate).toEqual({
+    smartspeak_index: 70.1, grade: 'Polished', elapsed: 4,
+    metrics: { wpm: 150, fillers: 1, eye_contact: 74, posture: 90 },
+  });
+
+  // The report compares the live estimate with the final score.
+  const card = page.getByTestId('live-vs-final');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('row', { name: /SmartSpeak Index/ }).getByRole('cell').first()).toHaveText('70');
   expect(errors).toEqual([]);
 });

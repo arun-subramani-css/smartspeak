@@ -59,7 +59,8 @@ retention scheduler.
   metric. A scoreboard ranks profiles on their last three reliable sessions.
 - **Live practice** — the score, pace, fillers, eye contact, posture and head stability update
   while you speak, with on-screen nudges ("Look back at the camera", "Slow down a little") and
-  the latest notes. Stop, and the take is analyzed in full like any upload.
+  the latest notes. Stop, and the take is analyzed in full like any upload; the report then
+  shows how close the live estimate came to the final score.
 - **Practice drills** — short single-skill exercises scored live: a no-filler minute, a pace
   ladder (hold 130, 145 and 160 WPM for 30 s each), an eye-contact hold, and impromptu answers
   to a random question with 30 s to prepare. Personal bests, a daily streak and recent results
