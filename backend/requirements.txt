@@ -1,6 +1,14 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 # Pinned to the versions this deployment was tested against.
 # Upgrade deliberately: bump the pin, run pytest, then commit.
+#
+# Windows (the dev machine) and Linux (CI) differ in three pins: mediapipe
+# 0.10.14 has no Linux wheel for Python 3.12, and 0.10.30+ dropped the
+# mp.solutions API the analyzers use, so Linux gets 0.10.21, which needs
+# numpy 1.x. The trained models load under both numpy versions.
+#
+# spaCy's English model is a separate download:
+#   python -m spacy download en_core_web_sm
 fastapi==0.115.14
 uvicorn[standard]==0.51.0
 python-multipart==0.0.32
@@ -8,17 +16,35 @@ pydantic==2.11.10
 pydantic-settings==2.7.1
 motor==3.7.1
 pymongo==4.17.0
-opencv-python-headless==4.13.0.92
 apscheduler==3.11.2
 python-dotenv==1.0.1
 imageio-ffmpeg==0.6.0
-numpy==2.3.5
-torch==2.10.0
-openai-whisper==20250625
 httpx==0.28.1
 pytest==8.4.2
 pytest-asyncio==1.4.0
-mediapipe==0.10.14
+
+# Video and vision
+numpy==2.3.5; sys_platform == "win32"
+numpy==1.26.4; sys_platform != "win32"
+opencv-python-headless==4.13.0.92; sys_platform == "win32"
+opencv-python-headless==4.10.0.84; sys_platform != "win32"
+mediapipe==0.10.14; sys_platform == "win32"
+mediapipe==0.10.21; sys_platform != "win32"
+
+# Speech
+torch==2.10.0
 faster-whisper==1.2.1
+# Optional fallback engine (WHISPER_ENGINE=openai), imported only when chosen
+openai-whisper==20250625; sys_platform == "win32"
 transformers==4.53.2
 sentencepiece==0.2.0
+spacy==3.8.14
+
+# Scoring models and calibration scripts
+scikit-learn==1.9.0
+xgboost==3.3.0
+joblib==1.5.3
+pandas==2.3.3; sys_platform == "win32"
+pandas==2.2.3; sys_platform != "win32"
+scipy==1.17.1; sys_platform == "win32"
+scipy==1.15.3; sys_platform != "win32"
