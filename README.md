@@ -2,10 +2,11 @@
 
 [![CI](https://github.com/arun-subramani-css/smartspeak/actions/workflows/ci.yml/badge.svg)](https://github.com/arun-subramani-css/smartspeak/actions/workflows/ci.yml)
 
-Upload a recording of a speech and get a full coaching report: pacing, filler words, long pauses,
-repetitions, eye contact, posture, hand gestures, head movement — plus a fusion engine that
-correlates what you said with what your body was doing, and **Delivery Dynamics**: energy-curve
-peak placement, rhythm-entropy variety, and momentum recovery after pauses.
+Record or upload a practice talk and get a coaching report you can replay: pacing, filler words,
+long pauses, repetitions, eye contact, posture, hand gestures, head movement and vocal tension,
+each pinned to a timecode that jumps the video to that moment. A fusion engine correlates what you
+said with what your body was doing, suggests fluent rewrites of flagged sentences, and builds a
+ranked improvement plan. Everything runs on your own machine.
 
 ## How it works
 
@@ -13,30 +14,47 @@ peak placement, rhythm-entropy variety, and momentum recovery after pauses.
 Upload (.mp4/.avi/.mov, ≤500 MB)
    │  extension + container-header validation
    ▼
-FFmpeg extraction ──► audio (16 kHz mono WAV) + 1 fps frames
+FFmpeg extraction ──► denoised audio for Whisper + an unfiltered copy for voice
+   │                    acoustics (16 kHz mono WAV) + 1 fps frames
    │
    ├──► Speech analysis   Whisper (faster-whisper by default) → transcript, WPM windows,
-   │                      filler words, long pauses, repetitions, STT confidence
+   │                      filler words, long pauses, repetitions, STT confidence,
+   │                      vocal tension (pitch/loudness wobble, pitch climb, range, pace swings)
    ├──► Visual analysis    MediaPipe FaceMesh/Pose/Hands → eye contact (baseline-calibrated),
    │                      posture (trained Random Forest classifier), gestures + ranges,
    │                      head-movement velocity
    ▼
-Fusion engine ──► SmartSpeak Index (0–100), grade, correlated mistakes,
-                  gesture ↔ speech insights, session timeline data
+Fusion engine ──► SmartSpeak Index (0–100), grade, explainable score breakdown,
+                  correlated mistakes, gesture ↔ speech insights, improvement plan,
+                  T5 sentence rewrites, timeline data
 ```
 
 Processing runs in background threads with live per-stage progress; the UI polls and shows
 progress bars per stage. Everything is stored locally (JSON document store) with a 30-day
 retention scheduler.
 
-## Report features
+## What's in the app
 
-- **SmartSpeak Index** — weighted composite (verbal 40% / non-verbal 40% / confidence 20%) with grade
-- **Session timeline** — interactive SVG chart: WPM curve with ideal 110–160 band, pause /
-  looking-away / posture / gesture lanes, mistake markers
-- **Recent Reports** — reopen any past session from the landing page, with trend deltas
-- **Progress over time** — line chart of scores across sessions
-- **Download PDF** — print-optimized export of the full report
+- **Report workspace** — the session video pinned beside the report. The SmartSpeak Index
+  (verbal 40% / non-verbal 40% / confidence 20%) with its grade and a "How is this calculated?"
+  breakdown rendered from the server's own numbers.
+- **Timecoded notes** — every flagged moment (fillers, pauses, repetitions, glances away,
+  correlated speech + body cues) as a list of timecodes; click one to watch it. Suggested
+  rewrites sit under the speech notes.
+- **Session timeline** — WPM curve with the 110–160 band and lanes for pauses, looking away,
+  posture and gestures; every mark seeks the video and is keyboard-reachable.
+- **Vocal tension** — a coaching cue from the voice itself. Shown beside the index, never part
+  of it.
+- **Improvement plan** — the top actions ranked by impact on the score, with a focus goal carried
+  to the next session.
+- **Profiles, history and progress** — every recording belongs to a profile; History shows the
+  profile's score trend, key-metric direction and all sessions. Compare any two takes metric by
+  metric. A scoreboard ranks profiles on their last three reliable sessions.
+- **Practice in the browser or on your phone** — record with the webcam, or pair a phone by QR.
+- **Download PDF** — print-optimized export of the report.
+
+The fusion report also carries *delivery dynamics* (energy-curve peak, rhythm entropy, momentum
+after pauses) in the API; the UI does not show them.
 
 ## Running
 
@@ -95,7 +113,7 @@ phone uploads straight to the laptop through the Vite proxy. Override the QR bas
 | `WHISPER_DEVICE` / `WHISPER_COMPUTE_TYPE` | `cpu` / `int8` | faster-whisper device + quantization |
 | `MAX_UPLOAD_SIZE_MB` | `500` | Upload cap (enforced while streaming) |
 | `CORS_ALLOW_ORIGINS` | localhost dev origins | Comma-separated list; use your deploy URL in production |
-| `RETENTION_DAYS` | `30` | Auto-deletion window for processed sessions |
+| `RETENTION_DAYS` | `30` | Media (video/audio/frames) removal window; reports and scores are kept. The report names the window in force |
 | `FRAME_SAMPLE_FPS` etc. | see `backend/app/config.py` | Sampling rates and detection thresholds |
 
 See `backend/.env.example` and `frontend/.env.example` for the full list.
@@ -103,13 +121,16 @@ See `backend/.env.example` and `frontend/.env.example` for the full list.
 ## Testing & quality
 
 ```bash
-cd backend  && python -m pytest tests/ -q   # 107 tests — pipeline, fusion, dynamics, analyzers, pairing
+cd backend  && python -m pytest tests/ -q   # 234 tests — pipeline, fusion, scoring, vocal tension, profiles, pairing
 cd frontend && npm run lint                 # ESLint 9 (React hooks + strict rules)
-cd frontend && npm test                     # 42 tests — component render coverage (vitest)
+cd frontend && npm test                     # 130 tests — components, routing, report, profiles (vitest)
+cd frontend && npm run test:e2e             # 12 tests — real browser, mocked API (Playwright + installed Chrome)
 ```
 
-CI (`.github/workflows/ci.yml`) runs backend pytest and frontend lint + vitest + build on every
-push and PR to `main`. The frontend API layer is centralized in `frontend/src/api/client.js`
+The end-to-end suite runs the built app in Chrome against a mocked API, so it needs no backend,
+models or recordings. It fails on any console error and checks every page for horizontal
+overflow at phone width. CI (`.github/workflows/ci.yml`) runs backend pytest and frontend lint,
+vitest, build and the end-to-end suite on every push and PR to `main`. The frontend API layer is centralized in `frontend/src/api/client.js`
 (timeouts + normalized errors); the backend ships security headers and per-IP upload rate
 limiting via `backend/app/middleware.py`.
 
@@ -118,16 +139,24 @@ limiting via `backend/app/middleware.py`.
 ```
 backend/
   app/
-    routers/        upload, sessions (status/history/report endpoints)
-    services/       speech_analyzer, visual_analyzer, fusion_engine,
-                    video_processor, file_validator, retention, progress
+    routers/        upload, pairing, profiles, scoreboard, sessions, speech/visual analysis,
+                    fusion, media
+    services/       speech_analyzer, vocal_stress, visual_analyzer, head_movement,
+                    fusion_engine, improvement_plan, rewrite_engine, delivery_dynamics,
+                    profile_service, profile_stats, compare_service, video_processor,
+                    file_validator, ingest, pairing, retention, progress
     db/             MongoDB client + atomic JSON fallback
-    models/         session document schemas
+    models/         session, profile and pairing schemas
   scripts/          posture classifier training (human-verified labels)
-models/             posture_model.pkl + training report
+models/             confidence + posture models and training reports
 frontend/
-  src/components/   VideoUploader, StatusTracker, TimelineChart,
-                    RecentReports, ScoreTrendChart, Header
+  src/pages/        Dashboard, Analyze, Session report, History, Compare, Scoreboard, Settings
+  src/components/   StatusTracker (report shell), report/ (score, notes, speech, body
+                    language, source media), TimelineChart, ImprovementPlan,
+                    VocalTensionCard, VideoUploader, PracticeRecorder, PhonePair, Header
+  src/index.css     design tokens: graphite neutrals, one burgundy accent, IBM Plex
+  e2e/              Playwright suite + mocked API
+documents/          project reports, audits and review decks
 ```
 
 ## Privacy

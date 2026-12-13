@@ -281,7 +281,9 @@ export function DashboardPage() {
           <div>
             <h2 id="profiles-heading" className="section-title">Profiles</h2>
             <p className="section-sub">
-              {profiles
+              {loadFailed
+                ? 'Unavailable'
+                : profiles
                 ? hasMoreProfiles && !showAllProfiles
                   ? `Showing 4 of ${sortedProfiles.length}, A–Z`
                   : `${sortedProfiles.length} ${sortedProfiles.length === 1 ? 'profile' : 'profiles'}, A–Z`
