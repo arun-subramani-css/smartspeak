@@ -51,10 +51,10 @@ retention scheduler.
   profile's score trend, key-metric direction and all sessions. Compare any two takes metric by
   metric. A scoreboard ranks profiles on their last three reliable sessions.
 - **Practice in the browser or on your phone** — record with the webcam, or pair a phone by QR.
+- **Delivery over time** — energy curve against the ideal peak, rhythm variety and momentum
+  recovery after pauses. Informational, not part of the index.
+- **Light and dark themes** — follows the system by default; switch on the Settings page.
 - **Download PDF** — print-optimized export of the report.
-
-The fusion report also carries *delivery dynamics* (energy-curve peak, rhythm entropy, momentum
-after pauses) in the API; the UI does not show them.
 
 ## Running
 
@@ -123,8 +123,8 @@ See `backend/.env.example` and `frontend/.env.example` for the full list.
 ```bash
 cd backend  && python -m pytest tests/ -q   # 234 tests — pipeline, fusion, scoring, vocal tension, profiles, pairing
 cd frontend && npm run lint                 # ESLint 9 (React hooks + strict rules)
-cd frontend && npm test                     # 130 tests — components, routing, report, profiles (vitest)
-cd frontend && npm run test:e2e             # 12 tests — real browser, mocked API (Playwright + installed Chrome)
+cd frontend && npm test                     # 136 tests — components, routing, report, profiles, theme (vitest)
+cd frontend && npm run test:e2e             # 17 tests — real browser, mocked API, light and dark (Playwright + installed Chrome)
 ```
 
 The end-to-end suite runs the built app in Chrome against a mocked API, so it needs no backend,

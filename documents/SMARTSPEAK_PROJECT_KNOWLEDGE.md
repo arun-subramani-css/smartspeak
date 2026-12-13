@@ -345,6 +345,7 @@ Standard weights normalized across active components:
 - **Signature:** mono timecodes on every observation; clicking one seeks the session video (also keyboard-operable, including timeline marks).
 - **Report:** two-column workspace (video + session details pinned left; score, timeline, plan, notes, vocal tension, speech, body language, source media right). Collapses to one column when the media is gone, and stacks video → report → details on narrow screens. `StatusTracker.jsx` is the data/layout shell; sections live in `components/report/`.
 - **History:** score trend chart and profile progress summary above the session list.
+- **Themes:** light and dark token sets in `index.css`; `src/theme.js` applies System / Light / Dark (saved per browser) before first paint; switch on Settings.
 
 ## 9. AI REWRITE ENGINE (T5 Seq2Seq)
 
@@ -375,8 +376,8 @@ Standard weights normalized across active components:
 
 ### Frontend Tests & Build
 - **Framework:** `vitest` 2.1.9 + `@testing-library/react`.
-- **Test Count:** 130 vitest tests across 7 files, plus 12 Playwright end-to-end tests (`npm run test:e2e`, mocked API, installed Chrome).
-- **Verified Result (2026-12-13):** **130 passed**; **12/12** end-to-end passed.
+- **Test Count:** 136 vitest tests across 9 files, plus 17 Playwright end-to-end tests (`npm run test:e2e`, mocked API, installed Chrome, light and dark).
+- **Verified Result (2026-12-13):** **136 passed**; **17/17** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
 - **Linting:** `eslint .` clean.
 - **Production Bundle Build:** `npm run build` succeeds.
 - **CI:** backend pytest; frontend lint, vitest, build and the end-to-end suite.
@@ -388,7 +389,7 @@ Standard weights normalized across active components:
 | Issue ID | Description | Severity | Affected File | Root Cause & Evidence | Proposed Resolution |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **DEF-01** | Missing "Analyze a New Video" button on Dashboard | — | `DashboardPage.jsx` | **Resolved** (`daee828`): restored as the page's primary action. | — |
-| **DEF-02** | Delivery dynamics not rendered | Info | `frontend/` | The UI component was removed deliberately; the backend still computes `fusion_report.delivery_dynamics` and exposes it via the API only. | Either surface it in the report or stop computing it. |
+| **DEF-02** | Delivery dynamics not rendered | — | `frontend/` | **Resolved**: shown in the report as "Delivery over time" (informational, not in the index). | — |
 | **DEF-03** | LanguageTool documented in early specs but absent | Info | `backend/` | Early architectural aspiration. T5 rewrite engine is the implemented replacement. | Mark LanguageTool as planned/deprecated in favor of T5. |
 | **DEF-04** | Stress estimation deferred | Info | `backend/` | Deferred to Phase 2 roadmap. | Document as deferred roadmap item. |
 
@@ -399,7 +400,7 @@ Standard weights normalized across active components:
 - **High-Confidence Verified Facts:**
   - Fast, self-contained local JSON document store (`LocalAsyncCollection`).
   - Robust multimodal fusion engine with explainable dynamic score breakdown.
-  - Complete backend test suite: 234/234 tests passing; frontend 130/130 plus 12/12 end-to-end.
+  - Complete backend test suite: 234/234 tests passing; frontend 136/136 plus 17/17 end-to-end.
   - XGBoost delivery confidence model and Random Forest posture classifier with Group-Aware evaluations.
   - Single-use QR phone camera pairing with token scrubbing and LAN auto-discovery.
   - APScheduler media retention with persistent session analytics.
