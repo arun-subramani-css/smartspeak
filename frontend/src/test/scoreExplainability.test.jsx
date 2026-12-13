@@ -270,7 +270,7 @@ describe('Score breakdown panel (How is this calculated?)', () => {
 describe('Retention media handling', () => {
   it('never renders broken audio/frames after media deletion', async () => {
     installFetch({
-      status: { ...statusPayload, media_deleted: true, audio_path: null },
+      status: { ...statusPayload, media_deleted: true, audio_path: null, retention_days: 30 },
     });
     const { container } = render(<StatusTracker sessionId="sess-x" onReset={() => {}} />);
     await screen.findByText('Overall Performance Score');
@@ -355,5 +355,25 @@ describe('Improvement plan consistency', () => {
     const row = middle.parentElement;                  // plan action row
     const planValue = row.lastElementChild.querySelector('strong').textContent;
     expect(Number(planValue)).toBe(chipCount);
+  });
+});
+
+describe('Report layout and retention wording', () => {
+  it('names the configured retention window, and stays generic without one', async () => {
+    installFetch({ status: { ...statusPayload, media_deleted: true, audio_path: null, retention_days: 14 } });
+    const first = render(<StatusTracker sessionId="sess-x" onReset={() => {}} />);
+    expect(await screen.findByText(/Media removed after the 14-day retention period/)).toBeInTheDocument();
+    first.unmount();
+
+    installFetch({ status: { ...statusPayload, media_deleted: true, audio_path: null } });
+    render(<StatusTracker sessionId="sess-x" onReset={() => {}} />);
+    expect(await screen.findByText('Media removed after the retention period.')).toBeInTheDocument();
+  });
+
+  it('collapses to one column when the session has no video', async () => {
+    installFetch();
+    const { container } = render(<StatusTracker sessionId="sess-x" onReset={() => {}} />);
+    await screen.findByText('Overall Performance Score');
+    await vi.waitFor(() => expect(container.querySelector('.report-workspace.no-video')).not.toBeNull());
   });
 });

@@ -321,6 +321,16 @@ def score_tension(features: Dict[str, Optional[float]]) -> Dict[str, Any]:
     }
 
 
+def stress_audio_for(audio_path: Path) -> Optional[Path]:
+    """The unfiltered audio_raw.wav next to the session's audio, or None.
+
+    The denoised audio.wav is never a fallback: its frame-to-frame artifacts
+    roughly triple measured jitter, which would overstate tension.
+    """
+    raw = Path(audio_path).with_name("audio_raw.wav")
+    return raw if raw.exists() else None
+
+
 def analyze_vocal_stress(
     audio_path: Path,
     words: Optional[Sequence[Any]] = None,

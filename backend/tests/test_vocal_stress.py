@@ -168,3 +168,12 @@ def test_tension_drill_only_when_elevated():
     assert build_tension_action({}) is None
     action = build_tension_action(ELEVATED)
     assert action.current_value == 72.0 and action.target_value == 30.0
+
+
+def test_stress_audio_is_only_the_unfiltered_copy(tmp_path):
+    from app.services.vocal_stress import stress_audio_for
+    enhanced = _write_wav(tmp_path / "audio.wav", _steady(1))
+    # No raw copy: no reading, never the denoised file.
+    assert stress_audio_for(enhanced) is None
+    raw = _write_wav(tmp_path / "audio_raw.wav", _steady(1))
+    assert stress_audio_for(enhanced) == raw

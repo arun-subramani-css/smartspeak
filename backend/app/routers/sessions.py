@@ -2,6 +2,7 @@ import logging
 import re
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, status
+from app.config import settings
 from app.db.mongodb import MongoDB
 from app.models.session import (
     StatusResponse,
@@ -203,5 +204,6 @@ async def get_session_status(session_id: str):
         media_deleted=bool(session.get("media_deleted", False)),
         progress_stage=session.get("progress_stage"),
         speech_progress=session.get("speech_progress") or None,
-        visual_progress=session.get("visual_progress") or None
+        visual_progress=session.get("visual_progress") or None,
+        retention_days=settings.RETENTION_DAYS,
     )

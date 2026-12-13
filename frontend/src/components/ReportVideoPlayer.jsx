@@ -71,7 +71,7 @@ export function ReportVideoProvider({ sessionId, children }) {
     }
   };
 
-  const ctx = { seekTo, hasVideo: state === 'ready', videoSrc, setVideoEl };
+  const ctx = { seekTo, hasVideo: state === 'ready', videoState: state, videoSrc, setVideoEl };
 
   return (
     <ReportVideoContext.Provider value={ctx}>

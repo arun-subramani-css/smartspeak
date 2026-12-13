@@ -50,6 +50,19 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
   const [hidden, setHidden] = useState(new Set());
   const canSeek = typeof onSeek === 'function';
 
+  // Every mark that seeks is also a keyboard button: focusable, named by its
+  // <title>, and activated with Enter or Space.
+  const seekProps = (t, label) => (canSeek ? {
+    'aria-label': `${label} at ${fmt(t)}`,
+    onClick: () => onSeek(t),
+    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSeek(t); } },
+    tabIndex: 0,
+    role: 'button',
+    focusable: 'true',
+    className: 'timeline-mark',
+    style: { cursor: 'pointer' },
+  } : {});
+
   const toggle = (key) => {
     setHidden((prev) => {
       const next = new Set(prev);
@@ -189,8 +202,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
             key={i}
             x1={x(t)} y1={TOP_PAD} x2={x(t)} y2={TOP_PAD + CURVE_H}
             stroke={COLOR.head} strokeWidth="1.25" opacity="0.5"
-            onClick={canSeek ? () => onSeek(Number(t)) : undefined}
-            style={canSeek ? { cursor: 'pointer' } : undefined}
+            {...seekProps(Number(t), 'Rapid head movement')}
           >
             <title>{canSeek ? `Rapid head movement @ ${fmt(Number(t))} — click to watch` : `Rapid head movement @ ${fmt(Number(t))}`}</title>
           </line>
@@ -203,8 +215,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
               fill={COLOR.fillers} stroke="#ffffff" strokeWidth="1"
-              onClick={canSeek ? () => onSeek(Number(f.timestamp)) : undefined}
-              style={canSeek ? { cursor: 'pointer' } : undefined}>
+              {...seekProps(Number(f.timestamp), `Filler "${f.word}"`)}>
               <title>{canSeek ? `Filler "${f.word}" @ ${fmt(Number(f.timestamp))} — click to watch` : `Filler "${f.word}" @ ${fmt(Number(f.timestamp))}`}</title>
             </polygon>
           );
@@ -215,8 +226,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
               fill={COLOR.pauses} stroke="#ffffff" strokeWidth="1"
-              onClick={canSeek ? () => onSeek(Number(r.timestamp)) : undefined}
-              style={canSeek ? { cursor: 'pointer' } : undefined}>
+              {...seekProps(Number(r.timestamp), `Repetition "${r.phrase}"`)}>
               <title>{canSeek ? `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))} — click to watch` : `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))}`}</title>
             </polygon>
           );
@@ -229,8 +239,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           return (
             <polygon key={i} points={`${cx},${py - 5.5} ${cx + 5},${py} ${cx},${py + 5.5} ${cx - 5},${py}`}
               fill={COLOR.mistakes} stroke="#ffffff" strokeWidth="1"
-              onClick={canSeek ? () => onSeek(Number(m.timestamp)) : undefined}
-              style={canSeek ? { cursor: 'pointer' } : undefined}>
+              {...seekProps(Number(m.timestamp), m.description || 'Flagged moment')}>
               <title>{canSeek ? `${m.description} @ ${fmt(Number(m.timestamp))} — click to watch` : `${m.description} @ ${fmt(Number(m.timestamp))}`}</title>
             </polygon>
           );
@@ -259,8 +268,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
                     key={i}
                     x={rx} y={y} width={rw} height={LANE_H} rx="2"
                     fill={fill} opacity="0.85"
-                    onClick={canSeek ? () => onSeek(Number(r.start_time)) : undefined}
-                    style={canSeek ? { cursor: 'pointer' } : undefined}
+                    {...seekProps(Number(r.start_time), label)}
                   >
                     <title>{canSeek
                       ? `${label}: ${fmt(Number(r.start_time))} – ${fmt(Number(r.end_time))} (${(Number(r.duration) || 0).toFixed(1)}s) — click to watch`

@@ -723,20 +723,24 @@ async def process_speech_analysis_session(session_id: str) -> bool:
         # must never fail the speech pass.
         vocal_stress = None
         try:
-            from app.services.vocal_stress import analyze_vocal_stress
-            # Prefer the unfiltered copy: the denoised audio inflates jitter.
-            raw_audio = audio_path.with_name("audio_raw.wav")
-            stress_audio = raw_audio if raw_audio.exists() else audio_path
-            vocal_stress = await loop.run_in_executor(
-                None,
-                lambda: analyze_vocal_stress(
-                    stress_audio,
-                    [w.model_dump() for w in words],
-                    [w.model_dump() for w in (wpm_data.windowed_wpm or [])],
-                ),
-            )
-            if vocal_stress:
-                vocal_stress["audio_source"] = "raw" if stress_audio == raw_audio else "enhanced"
+            from app.services.vocal_stress import analyze_vocal_stress, stress_audio_for
+            # Only the unfiltered copy is measured: the denoised audio inflates
+            # jitter ~3x, so sessions without it (processed before the copy
+            # existed) get no reading rather than an overstated one.
+            stress_audio = stress_audio_for(audio_path)
+            if stress_audio is None:
+                logger.info(f"[{session_id}] No unfiltered audio copy; skipping vocal tension.")
+            else:
+                vocal_stress = await loop.run_in_executor(
+                    None,
+                    lambda: analyze_vocal_stress(
+                        stress_audio,
+                        [w.model_dump() for w in words],
+                        [w.model_dump() for w in (wpm_data.windowed_wpm or [])],
+                    ),
+                )
+                if vocal_stress:
+                    vocal_stress["audio_source"] = "raw"
         except Exception as exc:
             logger.warning(f"[{session_id}] Vocal stress estimation failed; continuing without it: {exc}")
 

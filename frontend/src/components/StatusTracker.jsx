@@ -208,6 +208,17 @@ function Seekable({ t, children, style, as: El = 'span', ...rest }) {
   );
 }
 
+/**
+ * ReportWorkspace — two columns (video and details pinned left) while a
+ * video exists or is still loading; one column when the media is gone, so
+ * reports past the retention window don't leave an empty rail.
+ */
+function ReportWorkspace({ children }) {
+  const { videoState } = useReportVideo();
+  const noVideo = videoState === 'unavailable';
+  return <div className={`report-workspace${noVideo ? ' no-video' : ''}`}>{children}</div>;
+}
+
 /** Passes the video seek callback into the timeline chart. */
 function TimelineWithSeek(props) {
   const { seekTo } = useReportVideo();
@@ -643,9 +654,10 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
               </div>
             )}
 
-            <div className="report-workspace">
+            <ReportWorkspace>
               <aside className="report-aside" aria-label="Session video and details">
-                <ReportVideoPlayer />
+                <div className="aside-video"><ReportVideoPlayer /></div>
+                <div className="aside-after">
             {/* Retention notice — media gone, analytics preserved */}
             {mediaDeleted && (
               <div className="panel" style={{
@@ -654,13 +666,18 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 fontSize: 14,
                 color: 'var(--text-secondary)',
               }} role="status">
-                <strong style={{ color: 'var(--text-primary)' }}>Media removed after the 30-day retention period.</strong>{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>
+                  {statusData?.retention_days
+                    ? `Media removed after the ${statusData.retention_days}-day retention period.`
+                    : 'Media removed after the retention period.'}
+                </strong>{' '}
                 The video, audio and frame previews for this session were deleted. Your transcript,
                 scores, report and progress history are preserved.
               </div>
             )}
 
                 {sessionDetails}
+                </div>
               </aside>
 
               <div className="report-main">
@@ -1372,7 +1389,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
               </div>
             )}
               </div>
-            </div>
+            </ReportWorkspace>
           </div>
         )}
         </ReportVideoProvider>

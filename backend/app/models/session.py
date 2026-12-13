@@ -382,6 +382,9 @@ class StatusResponse(BaseModel):
     progress_stage: str | None = None
     speech_progress: StageProgress | None = None
     visual_progress: StageProgress | None = None
+    # Media retention window in force, so the UI can say exactly when
+    # video/audio/frames were (or will be) removed.
+    retention_days: int | None = None
 
 
 class SpeechAnalysisResponse(BaseModel):

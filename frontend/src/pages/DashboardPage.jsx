@@ -121,34 +121,15 @@ function ProfileRow({ profile, summary, onOpenProfile }) {
   );
 }
 
-function ProfileCardWithSummary({ profile, onOpenProfile }) {
-  const [summary, setSummary] = useState(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    setSummary(undefined);
-    apiFetch(`/api/v1/profiles/${profile.profile_id}/summary`)
-      .then((s) => {
-        if (!cancelled) setSummary(s);
-      })
-      .catch(() => {
-        if (!cancelled) setSummary(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile.profile_id]);
-
-  return <ProfileRow profile={profile} summary={summary} onOpenProfile={onOpenProfile} />;
-}
-
 export function DashboardPage() {
   const { profiles, activeProfile, selectProfile, loadFailed } = useProfiles();
   const navigate = useNavigate();
 
   const [showAllProfiles, setShowAllProfiles] = useState(false);
 
-  // Aggregate stats across profiles
+  // Aggregate stats across profiles. Each profile summary is fetched once
+  // here and shared with its row (undefined = loading, null = failed).
+  const [summaries, setSummaries] = useState({});
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [aggregates, setAggregates] = useState({
     totalSessions: null,
@@ -182,7 +163,7 @@ export function DashboardPage() {
     (async () => {
       try {
         setMetricsLoading(true);
-        const summaries = await Promise.all(
+        const results = await Promise.all(
           profiles.map((p) =>
             apiFetch(`/api/v1/profiles/${p.profile_id}/summary`).catch(() => null)
           )
@@ -190,11 +171,13 @@ export function DashboardPage() {
 
         if (cancelled) return;
 
+        setSummaries(Object.fromEntries(profiles.map((p, i) => [p.profile_id, results[i]])));
+
         let totalSessions = 0;
         let bestScore = null;
         const validLatestScores = [];
 
-        for (const s of summaries) {
+        for (const s of results) {
           if (!s) continue;
           if (typeof s.session_count === 'number') {
             totalSessions += s.session_count;
@@ -337,9 +320,10 @@ export function DashboardPage() {
             </div>
             <ul style={{ listStyle: 'none' }}>
               {displayedProfiles.map((p) => (
-                <ProfileCardWithSummary
+                <ProfileRow
                   key={p.profile_id}
                   profile={p}
+                  summary={metricsLoading ? undefined : summaries[p.profile_id]}
                   onOpenProfile={handleOpenProfile}
                 />
               ))}

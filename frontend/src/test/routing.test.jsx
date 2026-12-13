@@ -511,3 +511,17 @@ describe('Dashboard profiles alphabetical order and 4-profile limit with show al
     expect(screen.queryByTestId('header-toggle-profiles-btn')).not.toBeInTheDocument();
   });
 });
+
+describe('Dashboard data loading', () => {
+  it('fetches each profile summary once and shares it with the profile row', async () => {
+    stubFetch((url) => {
+      if (url.includes('/summary')) return { session_count: 2, latest_index: 71, best_index: 80, change_vs_previous: 3, metrics: [] };
+      if (url.includes('/api/v1/profiles')) return PROFILES;
+      return undefined;
+    });
+    renderAt('/dashboard');
+    expect(await screen.findByText('2 sessions')).toBeInTheDocument();
+    const summaryCalls = global.fetch.mock.calls.filter(([u]) => String(u).includes('/p-1/summary'));
+    expect(summaryCalls).toHaveLength(1);
+  });
+});

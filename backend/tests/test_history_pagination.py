@@ -280,3 +280,15 @@ def test_legacy_unscoped_history_preserves_all_sessions(client):
 
     returned_ids = [s["session_id"] for s in data["sessions"]]
     assert returned_ids == ["leg-3", "leg-2", "leg-1"]
+
+
+def test_status_reports_the_configured_retention_window(client, monkeypatch):
+    """The report UI names the retention window from the status payload,
+    so it must follow settings instead of a hardcoded 30 days."""
+    monkeypatch.setattr(settings, "RETENTION_DAYS", 14)
+    sessions = Database.get_collection("sessions")
+    asyncio.run(sessions.insert_one(_make_session_doc("sess-retention", completed=True)))
+
+    res = client.get("/api/v1/sessions/sess-retention/status")
+    assert res.status_code == 200
+    assert res.json()["retention_days"] == 14

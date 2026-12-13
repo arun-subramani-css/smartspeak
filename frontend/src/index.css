@@ -770,12 +770,37 @@ button.timecode:hover {
 }
 
 /* ============ Responsive ============ */
+/* Without a video the rail collapses: details sit above the report. */
+.report-workspace.no-video {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.report-workspace.no-video .report-aside {
+  position: static;
+}
+
+.aside-after {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 @media (max-width: 1024px) {
   .report-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Stacked: video first, then the report, then the session details. */
   .report-aside {
-    position: static;
+    display: contents;
+  }
+  .aside-video {
+    order: 0;
+  }
+  .report-main {
+    order: 1;
+  }
+  .aside-after {
+    order: 2;
   }
 }
 
@@ -1231,4 +1256,19 @@ button.timecode:hover {
   .data-table td:nth-child(5) {
     display: none;
   }
+}
+
+.timeline-mark:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.report-workspace.no-video .detail-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+}
+
+.report-workspace.no-video .detail-list > div {
+  grid-template-columns: auto minmax(0, 1fr);
 }
