@@ -1399,3 +1399,101 @@ button.timecode:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ============ Live practice ============ */
+.live-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.live-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(22, 24, 28, 0.75);
+  color: #eceef1;
+  font-size: 13px;
+}
+
+.live-nudges {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live-nudges span {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(22, 24, 28, 0.82);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  border-left: 3px solid #e3ad5b;
+}
+
+.live-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.live-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.live-metrics dt {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.live-metrics dd {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.live-metrics .live-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.live-transcript {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  min-height: 3.4em;
+}
+
+@media (max-width: 860px) {
+  .live-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.analyze-layout.live-mode {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.analyze-layout.live-mode .analyze-aside {
+  display: none;
+}

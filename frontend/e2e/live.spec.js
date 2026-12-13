@@ -1,0 +1,64 @@
+import { test, expect } from '@playwright/test';
+import { mockApi } from './mockApi.js';
+
+// Fake camera + microphone so the live flow runs headless.
+test.use({
+  launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+  permissions: ['camera', 'microphone'],
+});
+
+test('live practice streams frames and audio, shows the running score, then uploads the take', async ({ page }) => {
+  test.setTimeout(45000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await mockApi(page);
+
+  let uploaded = null;
+  await page.route('**/api/v1/upload', async (route) => {
+    uploaded = route.request().postDataBuffer()?.length || 0;
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ session_id: 's-3', status: 'uploaded' }) });
+  });
+
+  const seen = { frame: 0, audio: 0, stop: 0 };
+  await page.routeWebSocket('**/api/v1/live/ws', (ws) => {
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(String(raw));
+      if (msg.type === 'start') ws.send(JSON.stringify({ type: 'ready' }));
+      if (msg.type === 'frame') {
+        seen.frame += 1;
+        if (seen.frame === 3) {
+          ws.send(JSON.stringify({
+            type: 'update', elapsed: 1, smartspeak_index: 68.2, grade: 'Competent',
+            metrics: { current_wpm: 152, fillers: 1, long_pauses: 0, eye_contact: 74, posture: 90, head_stability: 95 },
+            transcript_tail: [{ word: 'Good', start: 0.2 }, { word: 'morning', start: 0.5 }],
+            filler_times: [], mistakes: [], nudges: [{ key: 'eye', text: 'Look back at the camera' }],
+          }));
+        }
+      }
+      if (msg.type === 'audio') seen.audio += 1;
+      if (msg.type === 'stop') {
+        seen.stop += 1;
+        ws.send(JSON.stringify({ type: 'final', elapsed: 4, smartspeak_index: 70.1, grade: 'Polished', metrics: {}, transcript_tail: [], mistakes: [], nudges: [] }));
+      }
+    });
+  });
+
+  await page.goto('/analyze');
+  await page.getByRole('button', { name: 'Live practice' }).click();
+  await page.getByRole('button', { name: 'Start live practice' }).click();
+
+  await expect(page.getByTestId('live-score')).toHaveText('68');
+  await expect(page.getByText('Competent so far')).toBeVisible();
+  await expect(page.getByText('152 WPM')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Look back at the camera' })).toBeVisible();
+
+  // Let at least one 3-second audio chunk go out.
+  await expect.poll(() => seen.audio, { timeout: 8000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: /Stop and get the full report/ }).click();
+
+  await expect(page).toHaveURL(/\/analysis\/s-3/, { timeout: 15000 });
+  expect(seen.frame).toBeGreaterThan(5);
+  expect(seen.stop).toBe(1);
+  expect(uploaded).toBeGreaterThan(1000);
+  expect(errors).toEqual([]);
+});

@@ -339,6 +339,14 @@ Standard weights normalized across active components:
 - **Method:** 40 ms frames / 10 ms hop, autocorrelation pitch (75–400 Hz) on transcribed word spans, octave-error cleanup. Cues and points (linear between calm and tense): jitter 3→9% (30), shimmer 12→30% (20), pitch climb 0.5→3 st (20), narrow pitch range 2→0.8 st (15), pace swings CV 0.25→0.60 (15). Score = 100 × points / available max; levels calm < 30, moderate 30–54.9, elevated ≥ 55. Thresholds calibrated on 24 project recordings.
 - **Contract:** never part of the SmartSpeak Index, grade, focus goal or scoreboard (regression-tested). When elevated, a breathing drill is appended to the improvement plan after the focus goal is chosen.
 
+## 8c. LIVE PRACTICE (real-time analysis)
+
+- **Transport:** WebSocket `/api/v1/live/ws` (router `live.py`). Client messages: `start`, `frame` (base64 JPEG, ~4 fps, 480 px wide, `t` seconds), `audio` (base64 pcm16le 16 kHz mono, 3 s chunks, `t0`), `stop`. Server: `ready`, `update` (after each audio chunk and ~1/s for video), `final`, `error`. Frames are dropped while one is processing; audio is queued and never dropped. Limits: 2 MB per frame, 15 s per audio chunk, 20 min per session.
+- **Analysis (`services/live_analyzer.py`):** same building blocks as offline: FaceMesh + solvePnP head pose with baseline-relative eye contact (absolute thresholds for the first 8 samples), the trained posture classifier, Hands activity, `compute_head_movement`; faster-whisper per chunk (filler prompt + recent words as context, VAD on), then `detect_filler_words`, `calculate_wpm_data`, `detect_long_pauses`, `detect_repetitions`; `compute_composite_scores` and `detect_mistakes` for the live score and notes. No confidence model live, so the index re-weights over verbal and non-verbal. Nudges look at the last 3 s (eye, posture) and the current WPM window and recent fillers.
+- **Performance (laptop CPU, measured):** frame 56 ms median / 92 ms p95 (budget 250 ms); 3 s audio chunk 0.9 s median / 1.3 s max; snapshot 56 ms; warm-up ~9 s once per take (MediaPipe, spaCy, Whisper), hidden behind "Preparing live analysis".
+- **Frontend (`LivePractice.jsx`):** Analyze page third mode. MediaRecorder records the full take concurrently; on stop the file goes through the normal upload, so the full report is always produced. Vite proxies `/api` with `ws: true`.
+- **Caveat:** live numbers are an estimate (sparser sampling, chunk boundaries can split words); the full report is authoritative.
+
 ## 8b. FRONTEND DESIGN SYSTEM
 
 - **Direction:** rehearsal room / edit bay. Graphite neutrals, one burgundy accent (`#970f22`), green/amber/red only for meaning. IBM Plex Sans for UI, IBM Plex Mono for timecodes and figures; weights 400–600; 4 px spacing grid. Tokens live in `frontend/src/index.css`.
@@ -371,13 +379,13 @@ Standard weights normalized across active components:
 
 ### Backend Tests
 - **Framework:** `pytest` 8.4.2 + `pytest-asyncio` 1.4.0.
-- **Test Count:** 234 tests across 19 test files.
-- **Verified Result (2026-12-13):** **234 passed**, 0 failed.
+- **Test Count:** 242 tests across 20 test files.
+- **Verified Result (2026-12-13):** **242 passed**, 0 failed.
 
 ### Frontend Tests & Build
 - **Framework:** `vitest` 2.1.9 + `@testing-library/react`.
-- **Test Count:** 136 vitest tests across 9 files, plus 17 Playwright end-to-end tests (`npm run test:e2e`, mocked API, installed Chrome, light and dark).
-- **Verified Result (2026-12-13):** **136 passed**; **17/17** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
+- **Test Count:** 140 vitest tests across 10 files, plus 18 Playwright end-to-end tests (`npm run test:e2e`, mocked API and live socket, fake camera, installed Chrome, light and dark).
+- **Verified Result (2026-12-13):** **140 passed**; **18/18** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
 - **Linting:** `eslint .` clean.
 - **Production Bundle Build:** `npm run build` succeeds.
 - **CI:** backend pytest; frontend lint, vitest, build and the end-to-end suite.
@@ -400,7 +408,7 @@ Standard weights normalized across active components:
 - **High-Confidence Verified Facts:**
   - Fast, self-contained local JSON document store (`LocalAsyncCollection`).
   - Robust multimodal fusion engine with explainable dynamic score breakdown.
-  - Complete backend test suite: 234/234 tests passing; frontend 136/136 plus 17/17 end-to-end.
+  - Complete backend test suite: 242/242 tests passing; frontend 140/140 plus 18/18 end-to-end.
   - XGBoost delivery confidence model and Random Forest posture classifier with Group-Aware evaluations.
   - Single-use QR phone camera pairing with token scrubbing and LAN auto-discovery.
   - APScheduler media retention with persistent session analytics.

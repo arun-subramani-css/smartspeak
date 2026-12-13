@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, FileVideo, AlertCircle, X, Loader2, ArrowRight, Video, Smartphone } from 'lucide-react';
+import { Upload, FileVideo, AlertCircle, X, Loader2, ArrowRight, Video, Smartphone, Radio } from 'lucide-react';
 import { PracticeRecorder } from './PracticeRecorder';
+import { LivePractice } from './LivePractice';
 import { PhonePairPanel } from './PhonePairPanel';
 import { ProfileSelector } from './ProfileSelector';
 import { useProfiles } from '../ProfileContext';
@@ -214,7 +215,7 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
   });
 
   return (
-    <div className="analyze-layout">
+    <div className={`analyze-layout${mode === 'live' ? ' live-mode' : ''}`}>
     <div className="pro-card">
       {/* Error Message — shown at top so it's never missed */}
       {errorMessage && (
@@ -252,6 +253,10 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
               <Video size={16} strokeWidth={1.5} />
               Practice now
             </button>
+            <button type="button" onClick={() => setMode('live')} aria-pressed={mode === 'live'} style={segBtn(mode === 'live')}>
+              <Radio size={16} strokeWidth={1.5} />
+              Live practice
+            </button>
           </div>
         )}
 
@@ -266,7 +271,7 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
 
         {/* Practice without a chosen profile: point back at the selector
             instead of recording or minting a pairing token. */}
-        {mode === 'practice' && !selectedFile && needsProfile && (
+        {(mode === 'practice' || mode === 'live') && !selectedFile && needsProfile && (
           <div role="status" style={{
             padding: '14px 16px', background: 'var(--bg-subtle)',
             border: '1px dashed var(--border-strong)', borderRadius: 'var(--radius-md)',
@@ -310,6 +315,19 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
             </div>
           </>
         ))}
+
+        {/* Live practice — scored while recording, then the normal upload */}
+        {mode === 'live' && !selectedFile && !needsProfile && (
+          <LivePractice
+            onRecordingReady={(file) => {
+              setMode('upload');
+              setSelectedFile(file);
+              setErrorMessage('');
+              handleUpload(file);
+            }}
+            onCancel={() => setMode('upload')}
+          />
+        )}
 
         {/* Dropzone */}
         {mode === 'upload' && !selectedFile && (

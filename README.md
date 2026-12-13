@@ -29,6 +29,12 @@ Fusion engine ──► SmartSpeak Index (0–100), grade, explainable score bre
                   T5 sentence rewrites, timeline data
 ```
 
+**Live practice** streams ~4 frames per second and 3-second 16 kHz audio chunks over a
+WebSocket (`/api/v1/live/ws`) to the same local models: MediaPipe head pose, posture and hands
+per frame, faster-whisper per chunk, then the offline filler / pace / pause / repetition
+detectors and the same scoring formula. On a laptop CPU a frame takes ~55 ms and a 3 s chunk
+~0.9 s, so updates arrive every second or two. Nothing leaves the machine.
+
 Processing runs in background threads with live per-stage progress; the UI polls and shows
 progress bars per stage. Everything is stored locally (JSON document store) with a 30-day
 retention scheduler.
@@ -50,6 +56,9 @@ retention scheduler.
 - **Profiles, history and progress** — every recording belongs to a profile; History shows the
   profile's score trend, key-metric direction and all sessions. Compare any two takes metric by
   metric. A scoreboard ranks profiles on their last three reliable sessions.
+- **Live practice** — the score, pace, fillers, eye contact, posture and head stability update
+  while you speak, with on-screen nudges ("Look back at the camera", "Slow down a little") and
+  the latest notes. Stop, and the take is analyzed in full like any upload.
 - **Practice in the browser or on your phone** — record with the webcam, or pair a phone by QR.
 - **Delivery over time** — energy curve against the ideal peak, rhythm variety and momentum
   recovery after pauses. Informational, not part of the index.
@@ -142,10 +151,10 @@ See `backend/.env.example` and `frontend/.env.example` for the full list.
 ## Testing & quality
 
 ```bash
-cd backend  && python -m pytest tests/ -q   # 234 tests — pipeline, fusion, scoring, vocal tension, profiles, pairing
+cd backend  && python -m pytest tests/ -q   # 242 tests — pipeline, fusion, scoring, vocal tension, live, profiles, pairing
 cd frontend && npm run lint                 # ESLint 9 (React hooks + strict rules)
-cd frontend && npm test                     # 136 tests — components, routing, report, profiles, theme (vitest)
-cd frontend && npm run test:e2e             # 17 tests — real browser, mocked API, light and dark (Playwright + installed Chrome)
+cd frontend && npm test                     # 140 tests — components, routing, report, profiles, theme, live (vitest)
+cd frontend && npm run test:e2e             # 18 tests — real browser, mocked API and live socket, light and dark (Playwright + installed Chrome)
 ```
 
 The end-to-end suite runs the built app in Chrome against a mocked API, so it needs no backend,
@@ -161,8 +170,8 @@ limiting via `backend/app/middleware.py`.
 backend/
   app/
     routers/        upload, pairing, profiles, scoreboard, sessions, speech/visual analysis,
-                    fusion, media
-    services/       speech_analyzer, vocal_stress, visual_analyzer, head_movement,
+                    fusion, media, live (WebSocket)
+    services/       speech_analyzer, vocal_stress, live_analyzer, visual_analyzer, head_movement,
                     fusion_engine, improvement_plan, rewrite_engine, delivery_dynamics,
                     profile_service, profile_stats, compare_service, video_processor,
                     file_validator, ingest, pairing, retention, progress
@@ -174,7 +183,8 @@ frontend/
   src/pages/        Dashboard, Analyze, Session report, History, Compare, Scoreboard, Settings
   src/components/   StatusTracker (report shell), report/ (score, notes, speech, body
                     language, source media), TimelineChart, ImprovementPlan,
-                    VocalTensionCard, VideoUploader, PracticeRecorder, PhonePair, Header
+                    VocalTensionCard, VideoUploader, PracticeRecorder, LivePractice,
+                    PhonePair, Header
   src/index.css     design tokens: graphite neutrals, one burgundy accent, IBM Plex
   e2e/              Playwright suite + mocked API
 documents/          project reports, audits and review decks
