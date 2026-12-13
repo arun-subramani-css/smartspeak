@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { LineChart, TrendingUp } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
 const METRICS = [
-  { key: 'smartspeak_index', label: 'SmartSpeak Score', color: '#3f5f8a' },
-  { key: 'eye_contact_rate', label: 'Eye Contact', color: '#3f5f8a' },
-  { key: 'posture_score', label: 'Posture', color: '#1d7348' },
+  // The score leads in the accent; supporting metrics sit in neutral steps.
+  { key: 'smartspeak_index', label: 'SmartSpeak score', color: '#970f22', width: 2.25 },
+  { key: 'eye_contact_rate', label: 'Eye contact', color: '#4a4f57', width: 1.5 },
+  { key: 'posture_score', label: 'Posture', color: '#9aa1aa', width: 1.5 },
 ];
 
 const GOAL_LABELS = {
@@ -77,16 +77,13 @@ export function ScoreTrendChart({ profileId }) {
   };
 
   return (
-    <div className="pro-card animate-fade-in" style={{ marginTop: 24 }}>
+    <section className="panel animate-fade-in" aria-labelledby="trend-heading">
       <div className="pro-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <TrendingUp size={18} color="var(--accent)" />
-          <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Progress Over Time</h3>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            last {sessions.length} sessions, oldest → newest
-          </span>
+        <div>
+          <h2 id="trend-heading" className="section-title">Progress over time</h2>
+          <p className="section-sub">Last {sessions.length} sessions, oldest to newest</p>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {METRICS.map((m) => {
             const off = hidden.has(m.key);
             return (
@@ -97,15 +94,14 @@ export function ScoreTrendChart({ profileId }) {
                 aria-pressed={!off}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,
-                  border: `1px solid ${off ? 'var(--border-subtle)' : `${m.color}55`}`,
-                  background: off ? '#ffffff' : `${m.color}14`,
-                  color: off ? 'var(--text-muted)' : m.color,
-                  borderRadius: 6, padding: '3px 12px',
-                  fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                  transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
+                  border: 'none', background: 'transparent',
+                  color: off ? 'var(--text-muted)' : 'var(--text-secondary)',
+                  textDecoration: off ? 'line-through' : 'none',
+                  borderRadius: 6, height: 28, padding: '0 8px',
+                  fontSize: 13, fontWeight: 400, cursor: 'pointer',
                 }}
               >
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: off ? '#cfd4da' : m.color }} />
+                <span style={{ width: 12, height: 2, borderRadius: 1, background: off ? '#cfd4da' : m.color }} />
                 {m.label}
               </button>
             );
@@ -113,7 +109,7 @@ export function ScoreTrendChart({ profileId }) {
         </div>
       </div>
 
-      <div className="pro-card-body" style={{ paddingTop: 18 }}>
+      <div className="pro-card-body" style={{ paddingTop: 16 }}>
         {series && (
           <svg viewBox={`0 0 ${series.w} ${series.h}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img"
             aria-label="Line chart of your scores across recent sessions">
@@ -122,7 +118,7 @@ export function ScoreTrendChart({ profileId }) {
               <g key={g}>
                 <line x1={series.x(0) - 20} x2={series.w - 8} y1={series.y(g)} y2={series.y(g)}
                   stroke="#e3e6ea" strokeWidth="1" strokeDasharray={g === 0 ? undefined : '3 5'} />
-                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="9" fill="#6f7680">{g}</text>
+                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="#6f7680">{g}</text>
               </g>
             ))}
 
@@ -132,8 +128,8 @@ export function ScoreTrendChart({ profileId }) {
               const d = line.points.map((p, j) => `${j === 0 ? 'M' : 'L'} ${series.x(p.i)} ${series.y(p.v)}`).join(' ');
               return (
                 <g key={line.key}>
-                  <path d={d} fill="none" stroke={line.color} strokeWidth="2.5"
-                    strokeLinecap="round" strokeLinejoin="round" opacity="0.9" />
+                  <path d={d} fill="none" stroke={line.color} strokeWidth={line.width}
+                    strokeLinecap="round" strokeLinejoin="round" />
                   {line.points.map((p) => (
                     <circle key={`${line.key}-${p.i}`} cx={series.x(p.i)} cy={series.y(p.v)} r="3.5"
                       fill="#ffffff" stroke={line.color} strokeWidth="2">
@@ -146,7 +142,7 @@ export function ScoreTrendChart({ profileId }) {
 
             {/* x labels */}
             {series.dates.map((d, i) => (
-              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="9" fill="#6f7680">
+              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="11" fill="#6f7680">
                 {series.dates.length > 8 && i % 2 === 1 ? '' : d}
               </text>
             ))}
@@ -158,7 +154,7 @@ export function ScoreTrendChart({ profileId }) {
               const y = series.y(s.smartspeak_index ?? 0);
               return (
                 <g key={`goal-${i}`}>
-                  <circle cx={series.x(i)} cy={y} r="8.5" fill="none" stroke="#9a5a06" strokeWidth="1.6" strokeDasharray="2.5 2.5">
+                  <circle cx={series.x(i)} cy={y} r="8" fill="none" stroke="#9a5a06" strokeWidth="1.25" strokeDasharray="2 3">
                     <title>{`Focus goal: ${GOAL_LABELS[goal] || goal} — ${series.filenames[i] || ''} (${series.dates[i]})`}</title>
                   </circle>
                 </g>
@@ -167,11 +163,11 @@ export function ScoreTrendChart({ profileId }) {
           </svg>
         )}
 
-        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, marginBottom: 0 }}>
-          <LineChart size={12} style={{ verticalAlign: '-2px' }} /> Hover any point for session details. Click a legend chip to focus on one metric. Dashed rings mark each session's focus goal.
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 12, marginBottom: 0 }}>
+          Hover a point for the session. Dashed rings mark the focus goal each session set.
         </p>
       </div>
-    </div>
+    </section>
   );
 }
 

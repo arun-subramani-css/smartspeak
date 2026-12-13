@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, TrendingDown, TrendingUp, Minus, Target, CheckCircle2, CircleDashed } from 'lucide-react';
+import { TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
 const GOAL_LABELS = {
@@ -58,28 +58,25 @@ export function ProfileProgress({ profileId }) {
     return () => { cancelled = true; };
   }, [profileId]);
 
-  if (!profileId || failed || !summary || summary.session_count === 0) return null;
+  if (!profileId || failed || !summary || !summary.session_count) return null;
 
   const change = summary.change_vs_previous;
   const changeColor = change == null ? 'var(--text-muted)' : change > 0.05 ? '#1d7348' : change < -0.05 ? '#b3261e' : 'var(--text-muted)';
 
   return (
-    <div className="pro-card animate-fade-in" style={{ marginTop: 24 }} data-testid="profile-progress">
+    <section className="panel animate-fade-in" data-testid="profile-progress" aria-labelledby="progress-heading">
       <div className="pro-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Activity size={17} color="var(--accent)" />
-          <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-            Progress — {summary.name}
-          </h3>
+        <div>
+          <h2 id="progress-heading" className="section-title">Progress — {summary.name}</h2>
+          <p className="section-sub">
+            {summary.session_count} analyzed session{summary.session_count === 1 ? '' : 's'}
+          </p>
         </div>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          {summary.session_count} analyzed session{summary.session_count === 1 ? '' : 's'}
-        </span>
       </div>
 
       <div className="pro-card-body" style={{ paddingTop: 16 }}>
         {/* Headline numbers */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px 24px', marginBottom: 20 }}>
           {[
             { label: 'Latest', value: fmt(summary.latest_index) },
             { label: 'Best', value: fmt(summary.best_index) },
@@ -90,64 +87,51 @@ export function ProfileProgress({ profileId }) {
               color: changeColor,
             },
           ].map((stat) => (
-            <div key={stat.label} style={{
-              flex: '1 1 120px', background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)', padding: '10px 12px', textAlign: 'center',
-            }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
-                {stat.label}
-              </div>
-              <div style={{ fontSize: 17, fontWeight: 600, color: stat.color || 'var(--text-primary)', marginTop: 2 }}>
+            <div key={stat.label}>
+              <dt style={{ fontSize: 13, color: 'var(--text-muted)' }}>{stat.label}</dt>
+              <dd className="num" style={{ fontSize: 22, fontWeight: 500, color: stat.color || 'var(--text-primary)' }}>
                 {stat.value}
-              </div>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
 
-        {/* Key-metric chips: latest vs previous */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {summary.metrics.map((m) => {
+        {/* Key metrics: latest vs previous */}
+        <ul style={{ listStyle: 'none', borderTop: '1px solid var(--border-subtle)' }}>
+          {(summary.metrics || []).map((m) => {
             const { color, Icon } = DIRECTION_STYLE[m.direction] || DIRECTION_STYLE.unavailable;
             return (
-              <span
+              <li
                 key={m.metric}
                 title={m.verdict || `${m.label}: no comparable previous value`}
                 data-direction={m.direction}
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  border: `1px solid ${color}44`, background: `${color}10`,
-                  borderRadius: 6, padding: '3px 10px',
-                  fontSize: 12, fontWeight: 600, color,
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 14,
                 }}
               >
-                <Icon size={12} />
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{m.label}</span>
-                {fmt(m.latest, m.unit)}
-              </span>
+                <Icon size={16} strokeWidth={1.5} color={color} style={{ flexShrink: 0 }} />
+                <span style={{ color: 'var(--text-secondary)', flex: 1 }}>{m.label}</span>
+                <span className="num" style={{ color: 'var(--text-primary)' }}>{fmt(m.latest, m.unit)}</span>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
         {/* Current focus goal */}
         {summary.focus_goal && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 8, marginTop: 14,
-            fontSize: 13, color: 'var(--text-secondary)',
-          }}>
-            <Target size={15} color="#9a5a06" />
-            <span>
-              Current focus: <strong>{GOAL_LABELS[summary.focus_goal] || summary.focus_goal}</strong>
-              {summary.focus_goal_met === true && (
-                <span style={{ color: '#1d7348', fontWeight: 600 }}> — previous goal met <CheckCircle2 size={13} style={{ verticalAlign: '-2px' }} /></span>
-              )}
-              {summary.focus_goal_met === false && (
-                <span style={{ color: '#9a5a06', fontWeight: 600 }}> — previous goal still in progress <CircleDashed size={13} style={{ verticalAlign: '-2px' }} /></span>
-              )}
-            </span>
-          </div>
+          <p style={{ marginTop: 16, fontSize: 14, color: 'var(--text-secondary)' }}>
+            Current focus: <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{GOAL_LABELS[summary.focus_goal] || summary.focus_goal}</span>
+            {summary.focus_goal_met === true && (
+              <span style={{ color: 'var(--good)' }}> — previous goal met</span>
+            )}
+            {summary.focus_goal_met === false && (
+              <span style={{ color: 'var(--warn)' }}> — previous goal still in progress</span>
+            )}
+          </p>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 

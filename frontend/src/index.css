@@ -1272,3 +1272,22 @@ button.timecode:hover {
 .report-workspace.no-video .detail-list > div {
   grid-template-columns: auto minmax(0, 1fr);
 }
+
+/* ============ Progress (history) ============ */
+.progress-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.progress-grid:empty {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .progress-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

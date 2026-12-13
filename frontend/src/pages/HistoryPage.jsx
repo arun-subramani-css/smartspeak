@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RecentReports } from '../components/RecentReports';
+import { ScoreTrendChart } from '../components/ScoreTrendChart';
+import { ProfileProgress } from '../components/ProfileProgress';
 import { useProfiles } from '../ProfileContext';
 
 /**
@@ -29,6 +31,13 @@ export function HistoryPage() {
           </p>
         </div>
       </div>
+
+      {activeProfileId && (
+        <div className="progress-grid">
+          <ScoreTrendChart key={`trend-${activeProfileId}-${bump}`} profileId={activeProfileId} />
+          <ProfileProgress key={`progress-${activeProfileId}-${bump}`} profileId={activeProfileId} />
+        </div>
+      )}
 
       {activeProfileId ? (
         <RecentReports

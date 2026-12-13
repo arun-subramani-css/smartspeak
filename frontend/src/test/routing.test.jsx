@@ -525,3 +525,26 @@ describe('Dashboard data loading', () => {
     expect(summaryCalls).toHaveLength(1);
   });
 });
+
+describe('History progress view', () => {
+  it('shows the progress summary and trend above the session list', async () => {
+    localStorage.setItem('smartspeak.activeProfile', 'p-1');
+    const base = { upload_timestamp: '2026-09-23T10:00:00Z', status: 'fusion_complete', file_size: 1024, grade: 'Polished' };
+    const rows = [
+      { ...base, session_id: 's-2', original_filename: 'second.mp4', smartspeak_index: 74 },
+      { ...base, session_id: 's-1', original_filename: 'first.mp4', smartspeak_index: 61 },
+    ];
+    stubFetch((url) => {
+      if (url.includes('/summary')) {
+        return { name: 'Alice', session_count: 2, latest_index: 74, best_index: 74, last3_average: 67.5, change_vs_previous: 13, metrics: [] };
+      }
+      if (url.includes('/sessions/history')) return { sessions: rows, total: 2 };
+      if (url.includes('/api/v1/profiles')) return PROFILES;
+      return undefined;
+    });
+    renderAt('/history');
+    expect(await screen.findByText('Progress — Alice')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Progress over time' })).toBeInTheDocument();
+    expect(await screen.findByText('second.mp4')).toBeInTheDocument();
+  });
+});
