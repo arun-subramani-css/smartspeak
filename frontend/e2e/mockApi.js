@@ -147,7 +147,9 @@ function json(route, body, status = 200) {
 }
 
 /** Installs the mocked API on a Playwright page. */
-export async function mockApi(page, { activeProfile = 'p-alice' } = {}) {
+export const labelState = () => ({ ratings: [], posture: [], confidence: [] });
+
+export async function mockApi(page, { activeProfile = 'p-alice', state = labelState() } = {}) {
   if (activeProfile) {
     await page.addInitScript((id) => localStorage.setItem('smartspeak.activeProfile', id), activeProfile);
   }
@@ -165,6 +167,29 @@ export async function mockApi(page, { activeProfile = 'p-alice' } = {}) {
       return json(route, { sessions: list, total: list.length });
     }
     if (path === '/api/v1/sessions/compare') return json(route, compare);
+    if (path.endsWith('/ratings')) {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON();
+        state.ratings = [...state.ratings.filter((r) => !(r.rater === 'self' && body.rater === 'self')), { ...body, created_at: 'now' }];
+      }
+      return json(route, { session_id: 's-3', ratings: state.ratings }, route.request().method() === 'POST' ? 201 : 200);
+    }
+    if (path === '/api/v1/labeling/stats') {
+      return json(route, {
+        rated_takes: { items: state.ratings.length, people: state.ratings.length ? 1 : 0, target: { items: 40, people: 8 } },
+        posture_frames: { items: state.posture.length, people: state.posture.length ? 1 : 0, target: { items: 500, people: 15 } },
+        confidence_clips: { items: state.confidence.length, people: 0, target: { items: 300, people: 15 } },
+      });
+    }
+    if (path === '/api/v1/labeling/posture/next') {
+      const all = ['frame_0001.jpg', 'frame_0005.jpg', 'frame_0009.jpg'].map((f) => ({ session_id: 's-1', frame: f, url: `/e2e-frames/${f}` }));
+      return json(route, { items: all.filter((i) => !state.posture.some((p) => p.frame === i.frame)) });
+    }
+    if (path === '/api/v1/labeling/posture') {
+      state.posture.push(route.request().postDataJSON());
+      return json(route, { ok: true }, 201);
+    }
+    if (path === '/api/v1/labeling/confidence/next') return json(route, { item: null });
     if (path === '/api/v1/scoreboard') {
       return json(route, {
         rows: [{ profile_id: 'p-alice', name: 'Alice', rank: 1, sessions_counted: 3, latest: 81.4, best: 81.4, last3_average: 71.8, change_vs_previous: 8.5, sessions_excluded: 0, pre_fix_sessions: 0 }],

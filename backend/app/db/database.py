@@ -271,6 +271,7 @@ class Database:
     KEY_FIELDS: Dict[str, str] = {
         "sessions": "session_id",
         "profiles": "profile_id",
+        "labels": "label_id",
     }
 
     @classmethod

@@ -133,6 +133,26 @@ python scripts/backfill_vocal_stress.py             # stop the backend first; ba
 It adds the vocal tension reading to older sessions whose video is still on disk, without
 changing their scores.
 
+### Improving the models with your own labels
+
+1. **Rate takes.** Each report ends with "How did this take feel?" (1–5 for tension and for
+   confidence). Someone watching can add their own rating.
+2. **Label frames and clips.** Settings → *Open the labeling page* (`/label`): posture frames
+   Good / Poor (keys G, P, S) and 10-second clips Low / Neutral / Confident (keys 1, 2, 3, S;
+   R replays). Items rotate across profiles; progress toward each target is shown at the top.
+3. **Run the scripts** (stop the backend first; nothing is overwritten):
+
+```bash
+cd backend
+python scripts/calibrate_vocal_tension.py   # needs 20+ rated takes from 5+ people
+python scripts/retrain_posture.py           # legacy 180 frames + app labels, held out by person
+python scripts/retrain_confidence.py        # hands-free model from labeled clips (30+ clips)
+```
+
+Each writes a report to `models/` explaining whether the result is good enough to use and how
+to promote it. Evaluation always holds out whole people, so the numbers reflect speakers the
+model has never seen.
+
 ## Configuration (`backend/.env`)
 
 | Variable | Default | Purpose |
@@ -151,10 +171,10 @@ See `backend/.env.example` and `frontend/.env.example` for the full list.
 ## Testing & quality
 
 ```bash
-cd backend  && python -m pytest tests/ -q   # 242 tests — pipeline, fusion, scoring, vocal tension, live, profiles, pairing
+cd backend  && python -m pytest tests/ -q   # 255 tests — pipeline, fusion, scoring, vocal tension, live, labels, profiles, pairing
 cd frontend && npm run lint                 # ESLint 9 (React hooks + strict rules)
-cd frontend && npm test                     # 140 tests — components, routing, report, profiles, theme, live (vitest)
-cd frontend && npm run test:e2e             # 18 tests — real browser, mocked API and live socket, light and dark (Playwright + installed Chrome)
+cd frontend && npm test                     # 144 tests — components, routing, report, profiles, theme, live, labeling (vitest)
+cd frontend && npm run test:e2e             # 20 tests — real browser, mocked API and live socket, light and dark (Playwright + installed Chrome)
 ```
 
 The end-to-end suite runs the built app in Chrome against a mocked API, so it needs no backend,

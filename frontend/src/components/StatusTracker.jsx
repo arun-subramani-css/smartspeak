@@ -15,6 +15,7 @@ import { SpeechSection } from './report/SpeechSection';
 import { VisualSection } from './report/VisualSection';
 import { SourceMedia } from './report/SourceMedia';
 import { DeliveryDynamics } from './report/DeliveryDynamics';
+import { TakeRating } from './report/TakeRating';
 
 // Helpers kept importable from here for existing callers and tests.
 export { rewriteFor, formatTimeMSS, groupFeedbackItems } from './report/shared';
@@ -499,6 +500,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
                     {/* Delivery dynamics: informational, never part of the index. */}
                     <DeliveryDynamics fusionReport={fusionReport} />
+
+                    {/* Optional self / observer rating: calibration data only. */}
+                    <TakeRating sessionId={sessionId} />
                   </>
                 )}
 

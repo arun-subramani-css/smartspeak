@@ -407,3 +407,35 @@ class FusionReportResponse(BaseModel):
     # this report (they run off the GET path). Clients may poll until false.
     rewrites_pending: bool = False
 
+
+
+# --- Human ratings and labels (model calibration data) ---
+
+class TakeRatingRequest(BaseModel):
+    """How a take felt (self) or came across (observer), on 1-5 scales."""
+    felt_tension: int | None = Field(default=None, ge=1, le=5)
+    felt_confidence: int | None = Field(default=None, ge=1, le=5)
+    rater: str = Field(default="self", pattern="^(self|observer)$")
+    rater_name: str | None = Field(default=None, max_length=40)
+
+
+class TakeRating(TakeRatingRequest):
+    created_at: datetime
+
+
+class TakeRatingsResponse(BaseModel):
+    session_id: str
+    ratings: list[TakeRating] = []
+
+
+class PostureLabelRequest(BaseModel):
+    session_id: str
+    frame: str = Field(pattern=r"^frame_\d{4}\.jpg$")
+    label: str = Field(pattern="^(good|poor|skip)$")
+
+
+class ConfidenceLabelRequest(BaseModel):
+    session_id: str
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    label: str = Field(pattern="^(low|neutral|confident|skip)$")

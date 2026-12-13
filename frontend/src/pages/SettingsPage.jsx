@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import { getTheme, setTheme } from '../theme';
 
@@ -194,6 +195,14 @@ export function SettingsPage() {
             </div>
             <p style={{ marginTop: 8 }}>System follows your computer's light or dark setting. Saved in this browser.</p>
           </section>
+          <div>
+            <h2 className="section-title" style={{ fontSize: 15, marginBottom: 8 }}>Improve the models</h2>
+            <p>
+              Label posture frames and confidence clips, and rate your takes, so the models can be
+              retrained and checked on more people.{' '}
+              <Link to="/label" style={{ color: 'var(--accent)' }}>Open the labeling page</Link>
+            </p>
+          </div>
           <div>
             <h2 className="section-title" style={{ fontSize: 15, marginBottom: 8 }}>What these values mean</h2>
             <p>

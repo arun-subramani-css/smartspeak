@@ -347,6 +347,13 @@ Standard weights normalized across active components:
 - **Frontend (`LivePractice.jsx`):** Analyze page third mode. MediaRecorder records the full take concurrently; on stop the file goes through the normal upload, so the full report is always produced. Vite proxies `/api` with `ws: true`.
 - **Caveat:** live numbers are an estimate (sparser sampling, chunk boundaries can split words); the full report is authoritative.
 
+## 8d. CALIBRATION DATA AND RETRAINING
+
+- **Ratings:** `POST/GET /api/v1/sessions/{id}/ratings` — `felt_tension` and `felt_confidence` (1–5), rater `self` (one per take, replaced on update) or `observer` (any number, optional name). Stored on the session document; they change nothing in the report.
+- **Labels:** `data/labels.json` (collection `labels`, key `label_id`). Posture: `GET /api/v1/labeling/posture/next` (up to 10 spread frames per session, round-robin across profiles), `POST /api/v1/labeling/posture` (good/poor/skip). Confidence: `GET /api/v1/labeling/confidence/next` (10 s clips, up to 6 per session, needs stored video), `POST /api/v1/labeling/confidence` (low/neutral/confident/skip). `GET /api/v1/labeling/stats` gives counts, distinct people and targets (40 rated takes / 8 people; 500 frames / 15 people; 300 clips / 15 people). UI: report card "How did this take feel?" and `/label` (linked from Settings).
+- **Scripts (`backend/scripts/`, all `--out` to redirect reports):** `calibrate_vocal_tension.py` (Spearman vs ratings, per cue, speaker/observer agreement, leave-one-person-out ridge model, suggested thresholds; recommends index inclusion only at held-out rho ≥ 0.5, p < 0.05, ≥ 8 people), `retrain_posture.py` (legacy 180 frames + app labels, GroupKFold by person, candidate vs production on the same folds, with the fair comparison on app-labeled frames only since production was trained on the legacy frames), `retrain_confidence.py` (hands-free features from `services/calibration_features.py`, clips sampled at 2 fps, GroupKFold by person). Candidates are written as `*.candidate.pkl`; production models are never overwritten.
+- **Current state (2026-12-13):** no ratings or app labels yet. Posture candidate on legacy data alone: F1 0.904 on held-out people (production 0.951, but in-sample), so production stays.
+
 ## 8b. FRONTEND DESIGN SYSTEM
 
 - **Direction:** rehearsal room / edit bay. Graphite neutrals, one burgundy accent (`#970f22`), green/amber/red only for meaning. IBM Plex Sans for UI, IBM Plex Mono for timecodes and figures; weights 400–600; 4 px spacing grid. Tokens live in `frontend/src/index.css`.
@@ -379,13 +386,13 @@ Standard weights normalized across active components:
 
 ### Backend Tests
 - **Framework:** `pytest` 8.4.2 + `pytest-asyncio` 1.4.0.
-- **Test Count:** 242 tests across 20 test files.
-- **Verified Result (2026-12-13):** **242 passed**, 0 failed.
+- **Test Count:** 255 tests across 22 test files.
+- **Verified Result (2026-12-13):** **255 passed**, 0 failed.
 
 ### Frontend Tests & Build
 - **Framework:** `vitest` 2.1.9 + `@testing-library/react`.
-- **Test Count:** 140 vitest tests across 10 files, plus 18 Playwright end-to-end tests (`npm run test:e2e`, mocked API and live socket, fake camera, installed Chrome, light and dark).
-- **Verified Result (2026-12-13):** **140 passed**; **18/18** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
+- **Test Count:** 144 vitest tests across 11 files, plus 20 Playwright end-to-end tests (`npm run test:e2e`, mocked API and live socket, fake camera, installed Chrome, light and dark).
+- **Verified Result (2026-12-13):** **144 passed**; **20/20** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
 - **Linting:** `eslint .` clean.
 - **Production Bundle Build:** `npm run build` succeeds.
 - **CI:** backend pytest; frontend lint, vitest, build and the end-to-end suite.
@@ -408,7 +415,7 @@ Standard weights normalized across active components:
 - **High-Confidence Verified Facts:**
   - Fast, self-contained local JSON document store (`LocalAsyncCollection`).
   - Robust multimodal fusion engine with explainable dynamic score breakdown.
-  - Complete backend test suite: 242/242 tests passing; frontend 140/140 plus 18/18 end-to-end.
+  - Complete backend test suite: 255/255 tests passing; frontend 144/144 plus 20/20 end-to-end.
   - XGBoost delivery confidence model and Random Forest posture classifier with Group-Aware evaluations.
   - Single-use QR phone camera pairing with token scrubbing and LAN auto-discovery.
   - APScheduler media retention with persistent session analytics.

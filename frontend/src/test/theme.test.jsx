@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { SettingsPage } from '../pages/SettingsPage';
 import { getTheme, setTheme } from '../theme';
 
@@ -13,7 +14,7 @@ describe('Appearance setting', () => {
 
   it('defaults to System and switches the document theme', async () => {
     const user = userEvent.setup();
-    render(<SettingsPage />);
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
     expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
 
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
