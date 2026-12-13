@@ -75,3 +75,7 @@ documents/*r.docx
 # Playwright output
 frontend/test-results/
 frontend/playwright-report/
+
+# Local report and review decks (kept on disk, not versioned)
+SmartSpeak_Full_Project_Report.docx
+documents/*.pptx
