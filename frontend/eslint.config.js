@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default [
-  { ignores: ['dist', 'node_modules', 'coverage'] },
+  { ignores: ['dist', 'node_modules', 'coverage', 'test-results', 'playwright-report'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {
@@ -48,5 +48,10 @@ export default [
     rules: {
       'no-console': 'off',
     },
+  },
+  {
+    // Node-side config and the Playwright suite.
+    files: ['playwright.config.js', 'e2e/**/*.js', 'vite.config.js'],
+    languageOptions: { globals: { ...globals.node } },
   },
 ];

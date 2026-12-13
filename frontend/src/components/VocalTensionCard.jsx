@@ -59,7 +59,7 @@ function CueRow({ c }) {
   return (
     <li
       data-testid={`tension-cue-${c.cue}`}
-      style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) 70px minmax(90px, 1.2fr) 70px', gap: 10, alignItems: 'center', padding: '6px 0' }}
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) 64px minmax(32px, 1fr) 56px', gap: 8, alignItems: 'center', padding: '6px 0' }}
     >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
         {meta.label}

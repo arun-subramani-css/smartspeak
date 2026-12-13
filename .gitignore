@@ -71,3 +71,7 @@ confidence_features.csv.xlsx
 documents/prompt_*.txt
 documents/*r.docx
 .claude/
+
+# Playwright output
+frontend/test-results/
+frontend/playwright-report/

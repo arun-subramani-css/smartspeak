@@ -21,6 +21,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.js',
+    // Playwright owns e2e/; vitest runs the unit and component suites only.
+    include: ['src/**/*.{test,spec}.{js,jsx}'],
     css: false,
   },
 })

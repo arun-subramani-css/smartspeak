@@ -44,3 +44,7 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: End-to-end (mocked API, system Chrome)
+        run: npm run test:e2e
+        env:
+          CI: 'true'
