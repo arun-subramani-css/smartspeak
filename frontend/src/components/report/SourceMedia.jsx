@@ -64,7 +64,7 @@ export function SourceMedia({ sessionId, statusData }) {
                           top: '10px',
                           right: '10px',
                           background: 'rgba(15, 23, 42, 0.8)',
-                          color: '#ffffff',
+                          color: 'var(--bg-surface)',
                           border: '1px solid rgba(255, 255, 255, 0.2)',
                           borderRadius: '50%',
                           width: '32px',

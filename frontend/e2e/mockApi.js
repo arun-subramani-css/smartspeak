@@ -89,6 +89,15 @@ const fusionReport = {
   focus_goal: 'fillers',
   previous_focus_goal: 'eye_contact',
   rewrites: [],
+  delivery_dynamics: {
+    overall: 66.4,
+    parts: [
+      { name: 'Energy curve', score: 74, verdict: 'energy builds toward the end of the talk' },
+      { name: 'Rhythm variety', score: 58, verdict: 'some variety in pace' },
+      { name: 'Momentum recovery', score: 67, verdict: 'pace mostly recovers after pauses' },
+    ],
+    energy_curve: { curve: [0.55, 0.7, 1, 0.9], peak_fraction: 0.67 },
+  },
   score_breakdown: breakdown,
   stress_analysis: {
     vocal_tension_score: 18.5,

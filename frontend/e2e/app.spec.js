@@ -59,6 +59,7 @@ test('report shows timecoded notes, the timeline, vocal tension and the retentio
   await expect(page.locator('.note-list .timecode').first()).toHaveText(/^\d+:\d{2}/);
   await expect(page.getByText('Session Timeline')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Vocal Tension/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Delivery over time' })).toBeVisible();
   await expect(page.getByText('Media removed after the 30-day retention period.')).toBeVisible();
 
   // No video in this session: the workspace collapses to one column.
@@ -111,5 +112,35 @@ test.describe('phone width', () => {
     const score = await page.getByText('Overall Performance Score').boundingBox();
     const details = await page.getByRole('region', { name: 'Session details' }).boundingBox();
     expect(score.y).toBeLessThan(details.y);
+  });
+});
+
+test.describe('dark theme', () => {
+  for (const path of ['/dashboard', '/history', '/analysis/s-3/report', '/settings']) {
+    test(`renders ${path} in dark without errors`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('smartspeak.theme', 'dark'));
+      await mockApi(page);
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const { theme, bg, text } = await page.evaluate(() => ({
+        theme: document.documentElement.getAttribute('data-theme'),
+        bg: getComputedStyle(document.body).backgroundColor,
+        text: getComputedStyle(document.querySelector('h1')).color,
+      }));
+      expect(theme).toBe('dark');
+      expect(bg).toBe('rgb(18, 19, 22)');
+      expect(text).toBe('rgb(236, 238, 241)');
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('the Settings switch changes the theme live', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/settings');
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('radio', { name: 'Light' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

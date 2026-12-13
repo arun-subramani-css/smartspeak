@@ -13,9 +13,9 @@ import { MetricInfoTip } from './MetricInfoTip';
  */
 
 const LEVEL_STYLE = {
-  calm: { label: 'Calm', color: '#1d7348', tint: '#edf5f0', border: '#c9e2d4' },
-  moderate: { label: 'Some tension', color: '#9a5a06', tint: '#faf3e6', border: '#ead7b2' },
-  elevated: { label: 'Tense', color: '#b3261e', tint: '#fbefee', border: '#efcfcb' },
+  calm: { label: 'Calm', color: 'var(--good)', tint: 'var(--good-bg)', border: 'var(--good-border)' },
+  moderate: { label: 'Some tension', color: 'var(--warn)', tint: 'var(--warn-bg)', border: 'var(--warn-border)' },
+  elevated: { label: 'Tense', color: 'var(--bad)', tint: 'var(--bad-bg)', border: 'var(--bad-border)' },
 };
 
 const CUES = {
@@ -69,7 +69,7 @@ function CueRow({ c }) {
         {fmt(c.value, meta.unit)}
       </span>
       <span aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
-        <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: frac > 0.66 ? '#b3261e' : frac > 0.33 ? '#9a5a06' : '#1d7348' }} />
+        <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: frac > 0.66 ? 'var(--bad)' : frac > 0.33 ? 'var(--warn)' : 'var(--good)' }} />
       </span>
       <span style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
         {missing ? 'n/a' : `${c.points} / ${c.max_points}`}
@@ -93,7 +93,7 @@ export function VocalTensionCard({ stress }) {
       aria-labelledby="vocal-tension-heading"
       data-testid="vocal-tension-card"
       className="print-break-avoid"
-      style={{ marginTop: 20, padding: '18px 20px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', background: '#fff' }}
+      style={{ marginTop: 20, padding: '18px 20px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', background: 'var(--bg-surface)' }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>

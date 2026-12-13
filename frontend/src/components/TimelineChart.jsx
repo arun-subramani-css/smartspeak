@@ -29,14 +29,14 @@ const MONO = 'IBM Plex Mono, ui-monospace, monospace';
 // One lead series (flagged moments, in the accent); every other color names
 // a kind of event so the lanes can be told apart at a glance.
 const LAYERS = [
-  { key: 'wpm', label: 'WPM Pacing', color: '#4a4f57' },
-  { key: 'pauses', label: 'Long Pauses', color: '#3f5f8a' },
-  { key: 'eye', label: 'Looking Away', color: '#9a5a06' },
+  { key: 'wpm', label: 'WPM Pacing', color: 'var(--text-secondary)' },
+  { key: 'pauses', label: 'Long Pauses', color: 'var(--info)' },
+  { key: 'eye', label: 'Looking Away', color: 'var(--warn)' },
   { key: 'posture', label: 'Poor Posture', color: '#c08a3e' },
-  { key: 'head', label: 'Head Jerks', color: '#b3261e' },
-  { key: 'gesture', label: 'Gestures', color: '#1d7348' },
-  { key: 'fillers', label: 'Fillers / Reps', color: '#9a5a06' },
-  { key: 'mistakes', label: 'Mistakes', color: '#970f22' },
+  { key: 'head', label: 'Head Jerks', color: 'var(--bad)' },
+  { key: 'gesture', label: 'Gestures', color: 'var(--good)' },
+  { key: 'fillers', label: 'Fillers / Reps', color: 'var(--warn)' },
+  { key: 'mistakes', label: 'Mistakes', color: 'var(--accent)' },
 ];
 const COLOR = Object.fromEntries(LAYERS.map((l) => [l.key, l.color]));
 
@@ -154,7 +154,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
 
   return (
     <div className="animate-fade-in" style={{
-      background: '#ffffff',
+      background: 'var(--bg-surface)',
       border: '1px solid var(--border-subtle)',
       borderRadius: 'var(--radius-lg)',
       padding: '20px',
@@ -173,10 +173,10 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
         {/* Ideal WPM band */}
         {isVisible('wpm') && (
           <g>
-            <rect x={PAD_L} y={idealTop} width={innerW} height={Math.max(2, idealBottom - idealTop)} fill="#1d7348" opacity="0.08" />
-            <line x1={PAD_L} y1={idealTop} x2={W - PAD_R} y2={idealTop} stroke="#1d7348" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
-            <line x1={PAD_L} y1={idealBottom} x2={W - PAD_R} y2={idealBottom} stroke="#1d7348" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
-            <text x={PAD_L - 8} y={(idealTop + idealBottom) / 2 + 4} textAnchor="end" fontSize="11" fontFamily={FONT} fill="#1d7348">110–160 WPM</text>
+            <rect x={PAD_L} y={idealTop} width={innerW} height={Math.max(2, idealBottom - idealTop)} fill="var(--good)" opacity="0.08" />
+            <line x1={PAD_L} y1={idealTop} x2={W - PAD_R} y2={idealTop} stroke="var(--good)" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
+            <line x1={PAD_L} y1={idealBottom} x2={W - PAD_R} y2={idealBottom} stroke="var(--good)" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
+            <text x={PAD_L - 8} y={(idealTop + idealBottom) / 2 + 4} textAnchor="end" fontSize="11" fontFamily={FONT} fill="var(--good)">110–160 WPM</text>
           </g>
         )}
 
@@ -214,7 +214,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + 10;
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
-              fill={COLOR.fillers} stroke="#ffffff" strokeWidth="1"
+              fill={COLOR.fillers} stroke="var(--bg-surface)" strokeWidth="1"
               {...seekProps(Number(f.timestamp), `Filler "${f.word}"`)}>
               <title>{canSeek ? `Filler "${f.word}" @ ${fmt(Number(f.timestamp))} — click to watch` : `Filler "${f.word}" @ ${fmt(Number(f.timestamp))}`}</title>
             </polygon>
@@ -225,7 +225,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + 22;
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
-              fill={COLOR.pauses} stroke="#ffffff" strokeWidth="1"
+              fill={COLOR.pauses} stroke="var(--bg-surface)" strokeWidth="1"
               {...seekProps(Number(r.timestamp), `Repetition "${r.phrase}"`)}>
               <title>{canSeek ? `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))} — click to watch` : `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))}`}</title>
             </polygon>
@@ -238,7 +238,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + CURVE_H + 6;
           return (
             <polygon key={i} points={`${cx},${py - 5.5} ${cx + 5},${py} ${cx},${py + 5.5} ${cx - 5},${py}`}
-              fill={COLOR.mistakes} stroke="#ffffff" strokeWidth="1"
+              fill={COLOR.mistakes} stroke="var(--bg-surface)" strokeWidth="1"
               {...seekProps(Number(m.timestamp), m.description || 'Flagged moment')}>
               <title>{canSeek ? `${m.description} @ ${fmt(Number(m.timestamp))} — click to watch` : `${m.description} @ ${fmt(Number(m.timestamp))}`}</title>
             </polygon>
@@ -258,8 +258,8 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           if (lane.key === 'gesture') { ranges = gestureRanges; fill = COLOR.gesture; label = 'Gesturing'; }
           return (
             <g key={lane.key}>
-              <text x={PAD_L - 8} y={y + LANE_H - 2} textAnchor="end" fontSize="11" fontFamily={FONT} fill="#6f7680">{label}</text>
-              <line x1={PAD_L} y1={y + LANE_H / 2} x2={W - PAD_R} y2={y + LANE_H / 2} stroke="#e3e6ea" strokeWidth="1" />
+              <text x={PAD_L - 8} y={y + LANE_H - 2} textAnchor="end" fontSize="11" fontFamily={FONT} fill="var(--text-muted)">{label}</text>
+              <line x1={PAD_L} y1={y + LANE_H / 2} x2={W - PAD_R} y2={y + LANE_H / 2} stroke="var(--border-subtle)" strokeWidth="1" />
               {ranges.map((r, i) => {
                 const rx = x(r.start_time);
                 const rw = Math.max(2.5, x(r.end_time) - rx);
@@ -282,11 +282,11 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
         })}
 
         {/* Time axis */}
-        <line x1={PAD_L} y1={totalH - 14} x2={W - PAD_R} y2={totalH - 14} stroke="#cfd4da" strokeWidth="1" />
+        <line x1={PAD_L} y1={totalH - 14} x2={W - PAD_R} y2={totalH - 14} stroke="var(--border-strong)" strokeWidth="1" />
         {timeTicks.map((t) => (
           <g key={t}>
-            <line x1={x(t)} y1={totalH - 14} x2={x(t)} y2={totalH - 10} stroke="#cfd4da" strokeWidth="1" />
-            <text x={x(t)} y={totalH - 1} textAnchor="middle" fontSize="11" fontFamily={MONO} fill="#6f7680">{fmt(t)}</text>
+            <line x1={x(t)} y1={totalH - 14} x2={x(t)} y2={totalH - 10} stroke="var(--border-strong)" strokeWidth="1" />
+            <text x={x(t)} y={totalH - 1} textAnchor="middle" fontSize="11" fontFamily={MONO} fill="var(--text-muted)">{fmt(t)}</text>
           </g>
         ))}
       </svg>
@@ -307,7 +307,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
                 cursor: 'pointer', transition: 'background-color 120ms ease, color 120ms ease',
                 border: '1px solid transparent',
                 background: 'transparent',
-                color: off ? '#6f7680' : '#4a4f57',
+                color: off ? 'var(--text-muted)' : 'var(--text-secondary)',
                 textDecoration: off ? 'line-through' : 'none',
               }}
             >

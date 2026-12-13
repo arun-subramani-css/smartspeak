@@ -90,9 +90,9 @@ export function ScorePanel({ fusionReport }) {
                     gap: '8px',
                     alignItems: 'flex-start',
                   }} role="status">
-                    <AlertTriangle size={16} color="#9a5a06" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <AlertTriangle size={16} color="var(--warn)" style={{ flexShrink: 0, marginTop: 2 }} />
                     <div>
-                      <strong style={{ fontSize: '0.85rem', color: '#9a5a06' }}>
+                      <strong style={{ fontSize: '0.85rem', color: 'var(--warn)' }}>
                         Confidence not reliable for this framing.
                       </strong>
                       <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>

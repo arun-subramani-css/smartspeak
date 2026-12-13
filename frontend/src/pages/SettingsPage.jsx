@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../api/client';
+import { getTheme, setTheme } from '../theme';
 
 /**
  * SettingsPage — /settings: the analysis configuration currently in effect,
@@ -10,6 +11,7 @@ export function SettingsPage() {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [theme, setThemeState] = useState(getTheme);
 
   const fetchConfig = async () => {
     setLoading(true);
@@ -165,6 +167,33 @@ export function SettingsPage() {
         </div>
 
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 24, fontSize: 14, color: 'var(--text-secondary)' }}>
+          <section aria-labelledby="appearance-heading">
+            <h2 id="appearance-heading" className="section-title" style={{ fontSize: 15, marginBottom: 8 }}>Appearance</h2>
+            <div role="radiogroup" aria-label="Theme" style={{ display: 'inline-flex', gap: 2, padding: 2, borderRadius: 8, background: 'var(--bg-subtle)' }}>
+              {[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => {
+                const active = theme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setThemeState(setTheme(value))}
+                    style={{
+                      height: 32, padding: '0 12px', borderRadius: 6, border: 'none', cursor: 'pointer',
+                      fontSize: 14, fontWeight: 500,
+                      background: active ? 'var(--bg-surface)' : 'transparent',
+                      color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      boxShadow: active ? '0 0 0 1px var(--border-subtle)' : 'none',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p style={{ marginTop: 8 }}>System follows your computer's light or dark setting. Saved in this browser.</p>
+          </section>
           <div>
             <h2 className="section-title" style={{ fontSize: 15, marginBottom: 8 }}>What these values mean</h2>
             <p>

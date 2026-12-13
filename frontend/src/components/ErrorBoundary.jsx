@@ -48,7 +48,7 @@ export class ErrorBoundary extends React.Component {
               <pre style={{
                 marginTop: 20, padding: 12, textAlign: 'left',
                 background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-                borderRadius: 8, fontSize: 12, color: '#b3261e',
+                borderRadius: 8, fontSize: 12, color: 'var(--bad)',
                 maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap',
               }}>
                 {String(this.state.error?.message || this.state.error)}

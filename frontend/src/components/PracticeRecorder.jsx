@@ -191,7 +191,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'unsupported' && (
           <>
-            <CameraOff size={24} strokeWidth={1.5} color="#4a4f57" style={{ marginBottom: 8 }} />
+            <CameraOff size={24} strokeWidth={1.5} color="var(--text-secondary)" style={{ marginBottom: 8 }} />
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Recording isn't available here</h3>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
               Your browser doesn't support in-browser recording. Recent versions of Chrome, Edge, or Firefox
@@ -203,7 +203,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'denied' && (
           <>
-            <CameraOff size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+            <CameraOff size={24} strokeWidth={1.5} color="var(--warn)" style={{ marginBottom: 8 }} />
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Camera access was blocked</h3>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
               To practice, allow camera and microphone access in your browser's address bar
@@ -226,7 +226,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'error' && (
           <>
-            <AlertCircle size={24} strokeWidth={1.5} color="#b3261e" style={{ marginBottom: 8 }} />
+            <AlertCircle size={24} strokeWidth={1.5} color="var(--bad)" style={{ marginBottom: 8 }} />
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Something went wrong</h3>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
               {errorMsg}
@@ -253,12 +253,12 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <span style={{ color: '#e3e6ea', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-          {recording && <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#b3261e' }} />}
+          {recording && <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--bad)' }} />}
           {recording ? 'Recording…' : 'Camera ready'}
         </span>
         <span style={{
           fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 600,
-          color: recording ? '#b3261e' : '#6f7680',
+          color: recording ? 'var(--bad)' : 'var(--text-muted)',
           background: 'rgba(255,255,255,0.08)', padding: '2px 12px', borderRadius: 6,
         }}>
           {fmt(elapsed)}
@@ -283,9 +283,9 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
           <button
             className="btn-primary"
             onClick={stopRecording}
-            style={{ background: '#b3261e' }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = '#b3261e'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = '#b3261e'; }}
+            style={{ background: 'var(--bad-solid)' }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bad-solid)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bad-solid)'; }}
           >
             <Square size={16} />
             <span>Stop &amp; analyze</span>
@@ -300,7 +300,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
         </button>
       </div>
 
-      <p style={{ textAlign: 'center', color: '#6f7680', fontSize: 13, margin: '10px 0 0' }}>
+      <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, margin: '10px 0 0' }}>
         Recording stays on your machine until you stop — then it flows through the normal analysis pipeline.
       </p>
     </div>

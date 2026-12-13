@@ -3,8 +3,8 @@ import { apiFetch } from '../api/client';
 
 const METRICS = [
   // The score leads in the accent; supporting metrics sit in neutral steps.
-  { key: 'smartspeak_index', label: 'SmartSpeak score', color: '#970f22', width: 2.25 },
-  { key: 'eye_contact_rate', label: 'Eye contact', color: '#4a4f57', width: 1.5 },
+  { key: 'smartspeak_index', label: 'SmartSpeak score', color: 'var(--accent)', width: 2.25 },
+  { key: 'eye_contact_rate', label: 'Eye contact', color: 'var(--text-secondary)', width: 1.5 },
   { key: 'posture_score', label: 'Posture', color: '#9aa1aa', width: 1.5 },
 ];
 
@@ -117,8 +117,8 @@ export function ScoreTrendChart({ profileId }) {
             {[0, 25, 50, 75, 100].map((g) => (
               <g key={g}>
                 <line x1={series.x(0) - 20} x2={series.w - 8} y1={series.y(g)} y2={series.y(g)}
-                  stroke="#e3e6ea" strokeWidth="1" strokeDasharray={g === 0 ? undefined : '3 5'} />
-                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="#6f7680">{g}</text>
+                  stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={g === 0 ? undefined : '3 5'} />
+                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--text-muted)">{g}</text>
               </g>
             ))}
 
@@ -132,7 +132,7 @@ export function ScoreTrendChart({ profileId }) {
                     strokeLinecap="round" strokeLinejoin="round" />
                   {line.points.map((p) => (
                     <circle key={`${line.key}-${p.i}`} cx={series.x(p.i)} cy={series.y(p.v)} r="3.5"
-                      fill="#ffffff" stroke={line.color} strokeWidth="2">
+                      fill="var(--bg-surface)" stroke={line.color} strokeWidth="2">
                       <title>{`${line.label}: ${Math.round(p.v)} — ${series.filenames[p.i] || ''} (${series.dates[p.i]})`}</title>
                     </circle>
                   ))}
@@ -142,7 +142,7 @@ export function ScoreTrendChart({ profileId }) {
 
             {/* x labels */}
             {series.dates.map((d, i) => (
-              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="11" fill="#6f7680">
+              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
                 {series.dates.length > 8 && i % 2 === 1 ? '' : d}
               </text>
             ))}
@@ -154,7 +154,7 @@ export function ScoreTrendChart({ profileId }) {
               const y = series.y(s.smartspeak_index ?? 0);
               return (
                 <g key={`goal-${i}`}>
-                  <circle cx={series.x(i)} cy={y} r="8" fill="none" stroke="#9a5a06" strokeWidth="1.25" strokeDasharray="2 3">
+                  <circle cx={series.x(i)} cy={y} r="8" fill="none" stroke="var(--warn)" strokeWidth="1.25" strokeDasharray="2 3">
                     <title>{`Focus goal: ${GOAL_LABELS[goal] || goal} — ${series.filenames[i] || ''} (${series.dates[i]})`}</title>
                   </circle>
                 </g>

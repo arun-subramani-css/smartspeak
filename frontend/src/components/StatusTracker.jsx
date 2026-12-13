@@ -14,6 +14,7 @@ import { NotesPanel } from './report/NotesPanel';
 import { SpeechSection } from './report/SpeechSection';
 import { VisualSection } from './report/VisualSection';
 import { SourceMedia } from './report/SourceMedia';
+import { DeliveryDynamics } from './report/DeliveryDynamics';
 
 // Helpers kept importable from here for existing callers and tests.
 export { rewriteFor, formatTimeMSS, groupFeedbackItems } from './report/shared';
@@ -311,7 +312,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
       {/* Hidden print-only report header */}
       <div className="print-show" style={{ display: 'none', padding: '0 0 16px', borderBottom: '1px solid #e3e6ea', marginBottom: 16 }}>
         <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>SmartSpeak coaching report</h1>
-        <p style={{ fontSize: 13, color: '#4a4f57', margin: '4px 0 0' }}>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
           {statusData?.original_filename || 'Session'}, generated {new Date().toLocaleString()}
         </p>
       </div>
@@ -362,7 +363,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
         {error && !statusData && (
           <div role="alert" style={{
-            background: '#fbefee', border: '1px solid #efcfcb', color: '#b3261e',
+            background: 'var(--bad-bg)', border: '1px solid var(--bad-border)', color: 'var(--bad)',
             borderRadius: 'var(--radius-lg)', padding: '14px 18px', fontSize: '0.88rem',
             display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16,
             flexWrap: 'wrap'
@@ -371,7 +372,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             {sessionMissing ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span><strong>Session not found:</strong> {error}</span>
-                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#efcfcb' }}>
+                <button onClick={onReset} className="btn-light" style={{ background: 'var(--bg-surface)', borderColor: 'var(--bad-border)' }}>
                   <span>Upload Another Video</span>
                 </button>
               </span>
@@ -428,20 +429,20 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             {statusData.status === 'failed' && (
               <div style={{
                 padding: '18px',
-                background: '#fbefee',
-                border: '1px solid #efcfcb',
+                background: 'var(--bad-bg)',
+                border: '1px solid var(--bad-border)',
                 borderRadius: 'var(--radius-lg)',
-                color: '#b3261e',
+                color: 'var(--bad)',
                 marginBottom: '24px'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
                   <AlertTriangle size={16} strokeWidth={1.5} />
                   <span>Processing failed</span>
                 </div>
-                <p style={{ fontSize: '0.875rem', color: '#b3261e', marginBottom: '12px' }}>
+                <p style={{ fontSize: '0.875rem', color: 'var(--bad)', marginBottom: '12px' }}>
                   Reason: {statusData.error_reason || 'Unknown decoding or speech analysis error.'}
                 </p>
-                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#efcfcb' }}>
+                <button onClick={onReset} className="btn-light" style={{ background: 'var(--bg-surface)', borderColor: 'var(--bad-border)' }}>
                   <span>Try uploading again</span>
                 </button>
               </div>
@@ -495,6 +496,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
                     {/* Vocal tension: informational, never part of the index. */}
                     <VocalTensionCard stress={fusionReport.stress_analysis} />
+
+                    {/* Delivery dynamics: informational, never part of the index. */}
+                    <DeliveryDynamics fusionReport={fusionReport} />
                   </>
                 )}
 

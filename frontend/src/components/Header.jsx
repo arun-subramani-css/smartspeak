@@ -246,7 +246,7 @@ export function Header() {
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" onClick={submit} disabled={busy}
                         className="btn-primary"
-                        style={{ flex: 1, height: 32, background: 'var(--bad)' }}>
+                        style={{ flex: 1, height: 32, background: 'var(--bad-solid)' }}>
                         {busy ? 'Deleting…' : 'Delete anyway'}
                       </button>
                       <button type="button" className="btn-light" onClick={() => { setMode(null); setError(''); }}

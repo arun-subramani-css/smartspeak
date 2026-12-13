@@ -328,7 +328,7 @@ export function PhonePair({ token }) {
 
         {(phase === 'invalid' || phase === 'expired') && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+            <AlertTriangle size={24} strokeWidth={1.5} color="var(--warn)" style={{ marginBottom: 8 }} />
             <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
               {phase === 'expired' ? 'This pairing code has expired' : 'This pairing code is no longer valid'}
             </h2>
@@ -342,7 +342,7 @@ export function PhonePair({ token }) {
 
         {phase === 'success' && (
           <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <CheckCircle2 size={24} strokeWidth={1.5} color="#1d7348" style={{ marginBottom: 8 }} />
+            <CheckCircle2 size={24} strokeWidth={1.5} color="var(--good)" style={{ marginBottom: 8 }} />
             <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Uploaded</h2>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               You can close this page — your report is opening on the laptop.
@@ -352,9 +352,9 @@ export function PhonePair({ token }) {
 
         {phase === 'error' && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={24} strokeWidth={1.5} color="#b3261e" style={{ marginBottom: 8 }} />
-            <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginBottom: 16 }}>{errorMsg}</p>
-            <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={handleRetry}>
+            <AlertTriangle size={24} strokeWidth={1.5} color="var(--bad)" style={{ marginBottom: 8 }} />
+            <p role="alert" style={{ fontSize: 14, color: 'var(--bad)', marginBottom: 16 }}>{errorMsg}</p>
+            <button type="button" style={{ ...bigButton, background: 'var(--accent-solid)', color: 'var(--on-solid)' }} onClick={handleRetry}>
               <RefreshCw size={17} />
               Retry
             </button>
@@ -366,13 +366,13 @@ export function PhonePair({ token }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <span style={{ color: '#e3e6ea', fontSize: 14, fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center' }}>
                 {phase === 'recording' && (
-                  <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#b3261e', display: 'inline-block' }} />
+                  <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--bad)', display: 'inline-block' }} />
                 )}
                 {phase === 'recording' ? 'Recording…' : 'Front camera ready'}
               </span>
               <span style={{
                 fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 600,
-                color: phase === 'recording' ? '#b3261e' : '#6f7680',
+                color: phase === 'recording' ? 'var(--bad)' : 'var(--text-muted)',
                 background: 'rgba(255,255,255,0.08)', padding: '2px 10px', borderRadius: 6,
               }}>
                 {fmt(elapsed)}
@@ -389,19 +389,19 @@ export function PhonePair({ token }) {
 
             <div style={{ marginTop: 12 }}>
               {phase === 'ready' ? (
-                <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={startRecording}>
+                <button type="button" style={{ ...bigButton, background: 'var(--accent-solid)', color: 'var(--on-solid)' }} onClick={startRecording}>
                   <Camera size={19} />
                   Start recording
                 </button>
               ) : (
-                <button type="button" style={{ ...bigButton, background: '#b3261e', color: '#fff' }} onClick={stopRecording}>
+                <button type="button" style={{ ...bigButton, background: 'var(--bad-solid)', color: 'var(--on-solid)' }} onClick={stopRecording}>
                   <Square size={17} />
                   Stop
                 </button>
               )}
             </div>
 
-            <p style={{ textAlign: 'center', color: '#6f7680', fontSize: 13, margin: '10px 4px 2px' }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, margin: '10px 4px 2px' }}>
               Nothing uploads until you stop and tap Upload.
             </p>
           </div>
@@ -411,7 +411,7 @@ export function PhonePair({ token }) {
           <div>
             <label
               htmlFor="phone-capture"
-              style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }}
+              style={{ ...bigButton, background: 'var(--accent-solid)', color: 'var(--on-solid)' }}
             >
               <Camera size={20} />
               Record with your camera
@@ -427,7 +427,7 @@ export function PhonePair({ token }) {
 
             <label
               htmlFor="phone-gallery"
-              style={{ ...bigButton, background: '#fff', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', marginTop: 10 }}
+              style={{ ...bigButton, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', marginTop: 10 }}
             >
               <Image size={19} />
               Choose an existing video
@@ -441,7 +441,7 @@ export function PhonePair({ token }) {
             />
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginTop: 12 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: 14, color: 'var(--bad)', marginTop: 12 }}>{errorMsg}</p>
             )}
 
             <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 14, textAlign: 'center', lineHeight: 1.5 }}>
@@ -471,16 +471,16 @@ export function PhonePair({ token }) {
             </div>
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginBottom: 10 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: 14, color: 'var(--bad)', marginBottom: 10 }}>{errorMsg}</p>
             )}
 
-            <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={() => startUpload(file)}>
+            <button type="button" style={{ ...bigButton, background: 'var(--accent-solid)', color: 'var(--on-solid)' }} onClick={() => startUpload(file)}>
               <Upload size={18} />
               Upload video
             </button>
             <button
               type="button"
-              style={{ ...bigButton, background: '#fff', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', marginTop: 10 }}
+              style={{ ...bigButton, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', marginTop: 10 }}
               onClick={handleDiscard}
             >
               <RefreshCw size={17} />

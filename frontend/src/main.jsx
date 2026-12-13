@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { PhonePair } from './components/PhonePair';
 import './index.css';
+import { applyTheme, getTheme } from './theme';
+
+// Apply the saved appearance before the first render so there is no flash.
+applyTheme(getTheme());
 
 // Lightweight route split (no router dependency): the phone-pairing page
 // at /pair/<token> is a standalone mobile view — no header, no dashboard.

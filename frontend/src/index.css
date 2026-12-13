@@ -29,6 +29,12 @@
   --accent-light: #f7edef;
   --accent-border: #e9cdd2;
   --accent-contrast: #610915;
+  /* Fills behind white text (buttons, brand mark). Same as the accent in
+     light mode; a deeper shade than the text accent in dark mode. */
+  --accent-solid: #970f22;
+  --accent-solid-hover: #7a0c1b;
+  --bad-solid: #b3261e;
+  --on-solid: #ffffff;
 
   /* Meaning colors, toned to sit inside the palette */
   --good: #1d7348;
@@ -85,6 +91,108 @@
   --dur-enter: 200ms;
 }
 
+/* ============ Dark theme ============
+   Explicit choice via [data-theme], otherwise follows the system. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-app: #121316;
+  --bg-subtle: #1f2126;
+  --bg-surface: #18191d;
+  --bg-surface-elevated: #1d1f23;
+  --bg-surface-hover: #1d1f24;
+
+  --border-subtle: #2b2e34;
+  --border-strong: #3a3e45;
+  --border-dashed: #4a4f57;
+
+  --text-primary: #eceef1;
+  --text-secondary: #b4bac3;
+  --text-muted: #8a919b;
+
+  --accent: #ec7c8e;
+  --accent-hover: #f293a2;
+  --accent-light: #2a1a1d;
+  --accent-border: #4d2a31;
+  --accent-contrast: #f6b9c3;
+  --accent-solid: #b8293f;
+  --accent-solid-hover: #cc3650;
+  --bad-solid: #c0392f;
+
+  --good: #6cc496;
+  --good-bg: #16261d;
+  --good-border: #24432f;
+  --warn: #e3ad5b;
+  --warn-bg: #2a2214;
+  --warn-border: #4a3a1c;
+  --bad: #f08a80;
+  --bad-bg: #2c1817;
+  --bad-border: #522a27;
+  --info: #9db8de;
+  --info-bg: #182030;
+  --info-border: #2b3a52;
+
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --ring-focus: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg-app: #121316;
+    --bg-subtle: #1f2126;
+    --bg-surface: #18191d;
+    --bg-surface-elevated: #1d1f23;
+    --bg-surface-hover: #1d1f24;
+
+    --border-subtle: #2b2e34;
+    --border-strong: #3a3e45;
+    --border-dashed: #4a4f57;
+
+    --text-primary: #eceef1;
+    --text-secondary: #b4bac3;
+    --text-muted: #8a919b;
+
+    --accent: #ec7c8e;
+    --accent-hover: #f293a2;
+    --accent-light: #2a1a1d;
+    --accent-border: #4d2a31;
+    --accent-contrast: #f6b9c3;
+    --accent-solid: #b8293f;
+    --accent-solid-hover: #cc3650;
+    --bad-solid: #c0392f;
+
+    --good: #6cc496;
+    --good-bg: #16261d;
+    --good-border: #24432f;
+    --warn: #e3ad5b;
+    --warn-bg: #2a2214;
+    --warn-border: #4a3a1c;
+    --bad: #f08a80;
+    --bad-bg: #2c1817;
+    --bad-border: #522a27;
+    --info: #9db8de;
+    --info-bg: #182030;
+    --info-border: #2b3a52;
+
+    --shadow-card: none;
+    --shadow-card-hover: none;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --ring-focus: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .app-header {
+    background: rgba(18, 19, 22, 0.92);
+  }
+}
+
+:root[data-theme='dark'] .app-header {
+  background: rgba(18, 19, 22, 0.92);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -130,8 +238,8 @@ button, input, select, textarea {
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-solid);
+  color: var(--on-solid);
   padding: 8px 16px;
   border-radius: 0 0 var(--radius-md) 0;
   z-index: 10000;
@@ -185,8 +293,8 @@ button, input, select, textarea {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-solid);
+  color: var(--on-solid);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -405,8 +513,8 @@ button.timecode:hover {
 
 /* ============ Buttons ============ */
 .btn-primary {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--accent-solid);
+  color: var(--on-solid);
   font-family: var(--font-sans);
   font-weight: 500;
   font-size: 14px;
@@ -424,7 +532,7 @@ button.timecode:hover {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-solid-hover);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -656,7 +764,7 @@ button.timecode:hover {
 
 .pro-progress-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-solid);
   border-radius: 3px;
   transition: width 0.3s var(--ease);
 }

@@ -8,10 +8,10 @@ const GOAL_LABELS = {
 };
 
 const DIRECTION_STYLE = {
-  improved: { color: '#1d7348', Icon: TrendingUp },
-  regressed: { color: '#b3261e', Icon: TrendingDown },
-  same: { color: '#4a4f57', Icon: Minus },
-  unavailable: { color: '#6f7680', Icon: Minus },
+  improved: { color: 'var(--good)', Icon: TrendingUp },
+  regressed: { color: 'var(--bad)', Icon: TrendingDown },
+  same: { color: 'var(--text-secondary)', Icon: Minus },
+  unavailable: { color: 'var(--text-muted)', Icon: Minus },
 };
 
 function fmt(v, unit = '') {
@@ -61,7 +61,7 @@ export function ProfileProgress({ profileId }) {
   if (!profileId || failed || !summary || !summary.session_count) return null;
 
   const change = summary.change_vs_previous;
-  const changeColor = change == null ? 'var(--text-muted)' : change > 0.05 ? '#1d7348' : change < -0.05 ? '#b3261e' : 'var(--text-muted)';
+  const changeColor = change == null ? 'var(--text-muted)' : change > 0.05 ? 'var(--good)' : change < -0.05 ? 'var(--bad)' : 'var(--text-muted)';
 
   return (
     <section className="panel animate-fade-in" data-testid="profile-progress" aria-labelledby="progress-heading">

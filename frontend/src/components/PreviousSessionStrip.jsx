@@ -12,9 +12,9 @@ const HIGHLIGHT = new Set([
 ]);
 
 const DIRECTION_STYLE = {
-  improved: { color: '#1d7348', Icon: TrendingUp },
-  regressed: { color: '#b3261e', Icon: TrendingDown },
-  same: { color: '#4a4f57', Icon: Minus },
+  improved: { color: 'var(--good)', Icon: TrendingUp },
+  regressed: { color: 'var(--bad)', Icon: TrendingDown },
+  same: { color: 'var(--text-secondary)', Icon: Minus },
 };
 
 function fmtValue(v, unit) {

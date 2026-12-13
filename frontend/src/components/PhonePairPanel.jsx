@@ -180,7 +180,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {phase === 'error' && (
         <>
-          <p style={{ fontSize: 14, color: '#b3261e', maxWidth: 460, margin: '0 auto 16px' }}>
+          <p style={{ fontSize: 14, color: 'var(--bad)', maxWidth: 460, margin: '0 auto 16px' }}>
             {errorMsg}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -195,7 +195,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {phase === 'no-lan' && (
         <>
-          <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+          <AlertTriangle size={24} strokeWidth={1.5} color="var(--warn)" style={{ marginBottom: 8 }} />
           <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
             This computer isn't reachable from your phone
           </h4>
@@ -220,7 +220,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {(phase === 'expired' || phase === 'invalid') && (
         <>
-          <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+          <AlertTriangle size={24} strokeWidth={1.5} color="var(--warn)" style={{ marginBottom: 8 }} />
           <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
             {phase === 'expired' ? 'This pairing code expired' : 'This pairing code is no longer valid'}
           </h4>
@@ -247,7 +247,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
           </p>
 
           <div style={{
-            display: 'inline-block', background: '#ffffff', padding: 14,
+            display: 'inline-block', background: 'var(--bg-surface)', padding: 14,
             borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
             lineHeight: 0,
           }}>
@@ -272,7 +272,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
           >
             {phase === 'waiting' && (
               <>
-                <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#9a5a06', display: 'inline-block' }} />
+                <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--warn)', display: 'inline-block' }} />
                 Waiting for your phone…
               </>
             )}
@@ -284,7 +284,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             )}
             {phase === 'uploaded' && (
               <>
-                <CheckCircle2 size={16} color="#1d7348" />
+                <CheckCircle2 size={16} color="var(--good)" />
                 Upload received — opening your report…
               </>
             )}
