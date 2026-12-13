@@ -256,24 +256,24 @@ def test_severity_thresholds():
     mistake_map = {m.description: m.severity for m in mistakes}
 
     # Verify filler
-    assert mistake_map["Used filler word 'like'"] == "minor"
+    assert mistake_map["Said 'like' as a filler"] == "minor"
     # Verify pauses
     assert mistake_map["Brief pause (2.5s)"] == "minor"
-    assert mistake_map["Noticeable hesitation pause (4.5s)"] == "medium"
-    assert mistake_map["Extended awkward silence (7.0s)"] == "high"
+    assert mistake_map["Long pause (4.5s)"] == "medium"
+    assert mistake_map["Very long silence (7.0s)"] == "high"
     # Verify repetitions
-    assert mistake_map["Repeated phrase 'you know' (2x)"] == "minor"
-    assert mistake_map["Repeated phrase 'I think' (4x)"] == "medium"
+    assert mistake_map["Repeated 'you know' 2 times"] == "minor"
+    assert mistake_map["Repeated 'I think' 4 times"] == "medium"
     # Verify eye contact
-    assert mistake_map["Brief gaze shift (looking away for 2.5s)"] == "minor"
-    assert mistake_map["Looking away from audience (looking away for 4.5s)"] == "medium"
-    assert mistake_map["Sustained eye contact loss (looking away for 7.0s)"] == "high"
+    assert mistake_map["Glanced away (2.5s)"] == "minor"
+    assert mistake_map["Looked away for 4.5s"] == "medium"
+    assert mistake_map["Looked away too long (7.0s)"] == "high"
     # Verify posture
-    assert mistake_map["Brief posture deviation (2.5s)"] == "minor"
-    assert mistake_map["Noticeable poor posture (4.5s)"] == "medium"
-    assert mistake_map["Sustained slouching or torso lean (7.0s)"] == "high"
+    assert mistake_map["Brief slouch (2.5s)"] == "minor"
+    assert mistake_map["Slouched for 4.5s"] == "medium"
+    assert mistake_map["Slouched too long (7.0s)"] == "high"
     # Verify head movement
-    assert mistake_map["Excessive or abrupt head movement detected"] == "minor"
+    assert mistake_map["Moved head too much"] == "minor"
 
 
 # ---------------------------------------------------------------------------
@@ -922,7 +922,7 @@ def test_gesture_inside_pause_never_labelled_fluent():
         ranges=[{"start_time": 10.0, "end_time": 12.0, "duration": 2.0}],
     )
     assert len(insights) == 1
-    assert "speech stalls" in insights[0].description
+    assert "long pause" in insights[0].description
     assert "fluent" not in insights[0].description
     assert insights[0].events == ["gesture_active", "long_pause"]
 
@@ -933,7 +933,7 @@ def test_gesture_partially_overlapping_pause_not_fluent():
         ranges=[{"start_time": 8.5, "end_time": 9.5, "duration": 1.0}],
     )
     assert len(insights) == 1
-    assert "speech stalls" in insights[0].description
+    assert "long pause" in insights[0].description
 
 
 def test_gesture_touching_pause_boundary_still_fluent():
@@ -956,7 +956,7 @@ def test_two_near_pauses_without_overlap_still_stalls():
         ranges=[{"start_time": 5.0, "end_time": 6.0, "duration": 1.0}],
     )
     assert len(insights) == 1
-    assert "speech stalls" in insights[0].description
+    assert "long pause" in insights[0].description
 
 
 def test_clean_gesture_near_nothing_is_fluent():
@@ -966,3 +966,74 @@ def test_clean_gesture_near_nothing_is_fluent():
     )
     assert len(insights) == 1
     assert "fluent speech" in insights[0].description
+
+
+# --------------------------------------------------------------------------- #
+# Compound Event Timestamps and Session-Wide Visual Observation (Part B2)
+# --------------------------------------------------------------------------- #
+
+def test_compound_timestamp_equals_speech_time():
+    # Speech filler at 3.0, overlapping visual range at [2.0, 4.0] (visual start is 2.0)
+    speech_analysis = {
+        "filler_words": [{"word": "um", "timestamp": 3.0}],
+        "long_pauses": [],
+        "repetitions": [],
+        "wpm_data": {"total_speaking_duration_seconds": 10.0},
+    }
+    visual_analysis = {
+        "eye_contact": {
+            "looking_away_ranges": [
+                {"start_time": 2.0, "end_time": 4.0, "duration": 2.0, "category": "looking_away"}
+            ]
+        },
+        "posture": {"poor_posture_ranges": []},
+        "head_movement": {"excessive_movement_timestamps": []},
+    }
+
+    compound, _, _ = correlate_events(speech_analysis, visual_analysis, window_seconds=1.0)
+    assert len(compound) == 1
+    # Must equal the speech event's start timestamp (3.0), NOT min(3.0, 2.0)
+    assert compound[0]["timestamp"] == 3.0
+
+
+def test_session_wide_looking_down_reported_once_not_per_event():
+    # Session duration is 100s.
+    # Looking down range spans 0.0 to 85.0 (85s duration = 85% of session duration > 80%).
+    # Speech has 3 distinct filler words at 10.0, 30.0, 50.0.
+    speech_analysis = {
+        "filler_words": [
+            {"word": "um", "timestamp": 10.0},
+            {"word": "uh", "timestamp": 30.0},
+            {"word": "like", "timestamp": 50.0},
+        ],
+        "long_pauses": [],
+        "repetitions": [],
+        "wpm_data": {"total_speaking_duration_seconds": 100.0},
+    }
+    visual_analysis = {
+        "eye_contact": {
+            "looking_away_ranges": [
+                {"start_time": 0.0, "end_time": 85.0, "duration": 85.0, "category": "looking_down"}
+            ]
+        },
+        "posture": {"poor_posture_ranges": []},
+        "head_movement": {"excessive_movement_timestamps": []},
+    }
+
+    compound, unassigned_speech, unassigned_visual = correlate_events(speech_analysis, visual_analysis)
+    # The session-wide looking down should NOT be paired with the 3 fillers
+    assert len(compound) == 0
+    assert len(unassigned_speech) == 3
+    assert len(unassigned_visual) == 1
+    assert unassigned_visual[0]["category"] == "looking_down"
+
+    mistakes = detect_mistakes(speech_analysis, visual_analysis)
+    # Looking down must be reported ONCE as a session-level visual mistake
+    looking_down_mistakes = [
+        m for m in mistakes
+        if any("looking_down" in e for e in (m.events or []))
+    ]
+    assert len(looking_down_mistakes) == 1
+    # Compound mistakes should be 0 because session-wide visual was excluded
+    compound_mistakes = [m for m in mistakes if m.category == "compound"]
+    assert len(compound_mistakes) == 0

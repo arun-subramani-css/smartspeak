@@ -423,3 +423,95 @@ describe('Overall Performance Score card layout', () => {
     expect(card.style.background).not.toContain('linear-gradient(135deg, #1e1b4b');
   });
 });
+
+describe('Dashboard profiles alphabetical order and 4-profile limit with show all toggle', () => {
+  const SIX_PROFILES = {
+    profiles: [
+      { profile_id: 'p-f', name: 'Frank', created_at: '2026-09-06T00:00:00Z' },
+      { profile_id: 'p-b', name: 'Bob', created_at: '2026-09-02T00:00:00Z' },
+      { profile_id: 'p-d', name: 'david', created_at: '2026-09-04T00:00:00Z' },
+      { profile_id: 'p-a', name: 'Alice', created_at: '2026-09-01T00:00:00Z' },
+      { profile_id: 'p-e', name: 'Echo', created_at: '2026-09-05T00:00:00Z' },
+      { profile_id: 'p-c', name: 'Charlie', created_at: '2026-09-03T00:00:00Z' },
+    ],
+  };
+
+  it('renders only the first 4 profiles in alphabetical order and expands to all profiles upon button click', async () => {
+    const user = userEvent.setup();
+    stubFetch((url) => {
+      if (url.includes('/api/v1/profiles') && !url.includes('/summary')) return SIX_PROFILES;
+      if (url.includes('/summary')) return { session_count: 1, latest_index: 80, best_index: 80 };
+      return undefined;
+    });
+
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+
+    // In alphabetical order: Alice, Bob, Charlie, david, Echo, Frank.
+    // Initially, only top 4 (Alice, Bob, Charlie, david) should be rendered.
+    expect(await screen.findByRole('heading', { name: 'Alice' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bob' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Charlie' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'david' })).toBeInTheDocument();
+
+    // 5th and 6th profiles should NOT be displayed initially
+    expect(screen.queryByRole('heading', { name: 'Echo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Frank' })).not.toBeInTheDocument();
+
+    // Toggle button should be visible with "Show All Profiles (6)"
+    const toggleBtn = screen.getByTestId('toggle-profiles-btn');
+    expect(toggleBtn).toBeInTheDocument();
+    expect(toggleBtn).toHaveTextContent(/Show All Profiles \(6\)/i);
+
+    // Click to show all profiles
+    await user.click(toggleBtn);
+
+    // Now all 6 profiles should be in the document
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bob' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Charlie' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'david' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Echo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Frank' })).toBeInTheDocument();
+
+    // Button should now allow collapsing
+    expect(toggleBtn).toHaveTextContent(/Show Less/i);
+
+    // Clicking again collapses back to 4 profiles
+    await user.click(toggleBtn);
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bob' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Charlie' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'david' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Echo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Frank' })).not.toBeInTheDocument();
+  });
+
+  it('renders all profiles in alphabetical order without a show all button when 4 or fewer exist', async () => {
+    const THREE_PROFILES = {
+      profiles: [
+        { profile_id: 'p-z', name: 'Zoe', created_at: '2026-09-01T00:00:00Z' },
+        { profile_id: 'p-a', name: 'Aaron', created_at: '2026-09-02T00:00:00Z' },
+        { profile_id: 'p-m', name: 'Maya', created_at: '2026-09-03T00:00:00Z' },
+      ],
+    };
+
+    stubFetch((url) => {
+      if (url.includes('/api/v1/profiles') && !url.includes('/summary')) return THREE_PROFILES;
+      if (url.includes('/summary')) return { session_count: 0, latest_index: null, best_index: null };
+      return undefined;
+    });
+
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+
+    // All 3 profiles are visible
+    expect(await screen.findByRole('heading', { name: 'Aaron' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Maya' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Zoe' })).toBeInTheDocument();
+
+    // No toggle button should be present when <= 4 profiles
+    expect(screen.queryByTestId('toggle-profiles-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('header-toggle-profiles-btn')).not.toBeInTheDocument();
+  });
+});

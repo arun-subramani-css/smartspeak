@@ -271,15 +271,24 @@ def test_scoreboard_ranking_and_tiebreak(client):
     assert zoe_row["change_vs_previous"] == 10.0
 
 
-def test_scoreboard_requires_two_eligible_sessions(client):
+def test_scoreboard_requires_one_eligible_session(client):
     solo = _create(client, "Solo2")
     _insert(_session("solo2-1", solo["profile_id"], BASE_TS, 88.0))
-    # A second session that is unreliable -> still only one eligible.
+    # A second session that is unreliable -> still only one eligible,
+    # which is enough to rank (minimum is 1).
     _insert(_session("solo2-2", solo["profile_id"], BASE_TS + timedelta(hours=1), 99.0, conf=None))
 
     board = _scoreboard(client)
-    assert board["rows"] == []
-    assert board["min_sessions"] == 2
+    assert [r["name"] for r in board["rows"]] == ["Solo2"]
+    assert board["rows"][0]["sessions_counted"] == 1
+    assert board["min_sessions"] == 1
+
+    # A profile whose only session is unreliable has zero eligible
+    # sessions and stays unranked.
+    none_left = _create(client, "NoneLeft")
+    _insert(_session("nl-1", none_left["profile_id"], BASE_TS, 70.0, conf=None))
+    board = _scoreboard(client)
+    assert "NoneLeft" not in [r["name"] for r in board["rows"]]
     assert board["profiles_below_minimum"] >= 1
 
 

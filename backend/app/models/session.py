@@ -38,6 +38,7 @@ class RepetitionItem(BaseModel):
     phrase: str
     timestamp: float
     count: int
+    end: float | None = None
 
 
 class WindowedWPM(BaseModel):

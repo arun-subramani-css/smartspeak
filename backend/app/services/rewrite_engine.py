@@ -80,6 +80,36 @@ def _get_rewrite_model():
     return _rewrite_model_cache or None
 
 
+def _extract_mistake_targets(mistake) -> Tuple[Optional[str], List[str], List[str]]:
+    """Return (primary_qualifying_type, target_fillers, target_repetitions).
+
+    Qualifies: category "speech" or "compound" AND its event labels include a
+    filler_word or repetition event. long_pause and visual-only events never
+    qualify (there is no spoken text to rewrite).
+    """
+    if getattr(mistake, "category", None) not in ("speech", "compound"):
+        return None, [], []
+
+    primary_type = None
+    target_fillers: List[str] = []
+    target_repetitions: List[str] = []
+
+    for raw in (getattr(mistake, "events", None) or []):
+        label = _COUNT_SUFFIX.sub("", str(raw)).strip()
+        m = re.match(r"^(filler_word|repetition)(?::\s*(.*))?$", label, re.IGNORECASE)
+        if m:
+            event_type = m.group(1).lower()
+            target_str = (m.group(2) or "").strip()
+            if primary_type is None:
+                primary_type = event_type
+            if event_type == "filler_word" and target_str:
+                target_fillers.append(target_str)
+            elif event_type == "repetition" and target_str:
+                target_repetitions.append(target_str)
+
+    return primary_type, target_fillers, target_repetitions
+
+
 def _qualifying_event(mistake) -> Optional[str]:
     """Return "filler_word" | "repetition" when the mistake qualifies for a
     rewrite, else None.
@@ -88,14 +118,8 @@ def _qualifying_event(mistake) -> Optional[str]:
     filler_word or repetition event. long_pause and visual-only events never
     qualify (there is no spoken text to rewrite).
     """
-    if getattr(mistake, "category", None) not in ("speech", "compound"):
-        return None
-    for raw in (getattr(mistake, "events", None) or []):
-        label = _COUNT_SUFFIX.sub("", str(raw)).strip()
-        match = _QUALIFIER.match(label)
-        if match:
-            return match.group(1)
-    return None
+    primary_type, _, _ = _extract_mistake_targets(mistake)
+    return primary_type
 
 
 def extract_segment(words: List[Dict[str, Any]], timestamp: float,
@@ -150,38 +174,99 @@ def extract_segment(words: List[Dict[str, Any]], timestamp: float,
 
 
 def _norm(text: str) -> str:
-    """Case/whitespace-normalized comparison key so a change that is only
-    capitalization or spacing is not mistaken for a real improvement."""
-    return " ".join(text.lower().split())
+    """Case/whitespace/punctuation-normalized comparison key so that changes that
+    only alter punctuation, capitalization, or spacing are recognized as identical
+    and not mistaken for real rewrite improvements."""
+    clean = re.sub(r"[^\w\s]", " ", text)
+    return " ".join(clean.lower().split())
 
 
-def _deterministic_clean(segment: str) -> str:
+def _deterministic_clean(
+    segment: str,
+    target_fillers: Optional[List[str]] = None,
+    target_repetitions: Optional[List[str]] = None,
+) -> str:
     """Stage 1: rule-based cleanup that needs no model.
 
-    Drops standalone ALWAYS_FILLER tokens ("um", "uh"), collapses adjacent
-    duplicate words ("i i am" -> "i am") and immediately repeated phrases
-    ("i am i am" -> "i am"), then tidies spacing/capitalization.
+    Drops ALWAYS_FILLER tokens ("um", "uh") and any targeted filler phrases
+    (e.g. "you know", "like", "actually"), collapses adjacent duplicate words
+    and repeated phrases (including repetitions separated by pauses, commas, or
+    ellipses), and tidies spacing/capitalization/punctuation.
     """
-    fillers = {str(f).lower() for f in settings.ALWAYS_FILLER}
-    tokens = segment.split()
+    if not segment:
+        return ""
 
-    kept = [t for t in tokens if _WORD_STRIP.sub("", t).lower() not in fillers]
+    text = segment.strip()
 
-    collapsed: List[str] = []
-    for t in kept:
-        if collapsed and _WORD_STRIP.sub("", t).lower() == _WORD_STRIP.sub("", collapsed[-1]).lower():
-            continue
-        collapsed.append(t)
+    # 1. Fillers: settings.ALWAYS_FILLER + any explicit target fillers.
+    all_fillers = list(settings.ALWAYS_FILLER or [])
+    if target_fillers:
+        all_fillers.extend(target_fillers)
 
-    text = " ".join(collapsed)
+    # Sort fillers by word count descending so multi-word phrases ("you know")
+    # match before individual words ("you").
+    sorted_fillers = sorted(
+        set(f.strip() for f in all_fillers if f and f.strip()),
+        key=lambda f: len(f.split()),
+        reverse=True,
+    )
 
-    # Collapse immediately repeated n-grams ("i am i am" -> "i am"), to fixpoint.
+    for filler in sorted_fillers:
+        pattern = re.compile(
+            r"(?:\b|(?<=[\s,]))" + re.escape(filler) + r"(?=\b|[\s,.?!])",
+            flags=re.IGNORECASE,
+        )
+        text = pattern.sub("", text)
+
+    # Clean standalone single tokens that match ALWAYS_FILLER
+    tokens = text.split()
+    always_set = {str(f).lower() for f in (settings.ALWAYS_FILLER or [])}
+    tokens = [t for t in tokens if _WORD_STRIP.sub("", t).lower() not in always_set]
+    text = " ".join(tokens)
+
+    # 2. Targeted repetition cleanup: if specific repetition targets were flagged
+    if target_repetitions:
+        for rep in target_repetitions:
+            r_clean = rep.strip()
+            if not r_clean:
+                continue
+            # Collapse immediate repetition of the target phrase
+            rep_pat = re.compile(
+                r"(\b" + re.escape(r_clean) + r"\b)(?:[\s,\.\-]+)*\b" + re.escape(r_clean) + r"\b",
+                flags=re.IGNORECASE,
+            )
+            text = rep_pat.sub(r"\1", text)
+
+            # Collapse subsequent non-adjacent occurrences in the same clause
+            matches = list(re.finditer(r"\b" + re.escape(r_clean) + r"\b", text, flags=re.IGNORECASE))
+            if len(matches) >= 2:
+                for m in reversed(matches[1:]):
+                    start, end = m.span()
+                    prefix = text[:start]
+                    prefix_clean = re.sub(r"[,;\.\-\s]+$", " ", prefix)
+                    text = prefix_clean + text[end:]
+
+    # 3. Collapse adjacent duplicate words: "i i am" -> "i am", or "word, word" -> "word"
+    text = re.sub(r"\b(\w+)(?:[\s,\.\-]+)\1\b", r"\1", text, flags=re.IGNORECASE)
+
+    # 4. Collapse immediately repeated n-grams ("i am i am" -> "i am"), to fixpoint
     previous = None
     while previous != text:
         previous = text
-        text = re.sub(r"\b((?:\w+[ ']+)+\w+)\s+\1\b", r"\1", text, flags=re.IGNORECASE)
+        text = re.sub(
+            r"\b((?:\w+[ ']+)+\w+)(?:[\s,\.\-]+)\1\b",
+            r"\1",
+            text,
+            flags=re.IGNORECASE,
+        )
 
-    text = re.sub(r"\s+([,.!?])", r"\1", text).strip()
+    # 5. Clean punctuation, duplicate commas/periods, and whitespace
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r",\s*,+", ",", text)
+    text = re.sub(r",\s*\.", ".", text)
+    text = re.sub(r"\s+([,.?!])", r"\1", text)
+    text = re.sub(r"^[,\s\.\-]+", "", text).strip()
+
     if text:
         text = text[0].upper() + text[1:]
     return text
@@ -238,7 +323,7 @@ def generate_rewrites(
     rewrites: List[RewriteItem] = []
     seen_segments = set()
     for mistake in mistakes:
-        mistake_type = _qualifying_event(mistake)
+        mistake_type, target_fillers, target_repetitions = _extract_mistake_targets(mistake)
         if mistake_type is None:
             continue
 
@@ -247,16 +332,39 @@ def generate_rewrites(
             continue
         seen_segments.add(original.lower())
 
-        rewritten = _deterministic_clean(original)
-        if tokenizer is not None:
+        rewritten = _deterministic_clean(
+            original,
+            target_fillers=target_fillers,
+            target_repetitions=target_repetitions,
+        )
+
+        if tokenizer is not None and rewritten:
             corrected = _correct_with_model(rewritten, tokenizer, model)
-            # Keep the model output only when it differs from the original text
-            # (a model that echoes input back must not undo stage-1 cleanup).
-            if corrected and _norm(corrected) != _norm(original):
-                rewritten = corrected
+            if corrected:
+                corrected_raw = corrected.strip()
+                # Check whether the raw model output reintroduced any targeted filler or repetition
+                reintroduced_filler = any(
+                    re.search(r"\b" + re.escape(tf) + r"\b", corrected_raw, re.IGNORECASE)
+                    for tf in (target_fillers + list(settings.ALWAYS_FILLER or []))
+                    if tf.strip()
+                )
+                reintroduced_rep = any(
+                    len(re.findall(r"\b" + re.escape(tr) + r"\b", corrected_raw, re.IGNORECASE)) >= 2
+                    for tr in target_repetitions
+                    if tr.strip()
+                )
+                if not reintroduced_filler and not reintroduced_rep:
+                    # Clean punctuation/spacing/hallucinations on model output
+                    corrected_clean = _deterministic_clean(
+                        corrected_raw,
+                        target_fillers=target_fillers,
+                        target_repetitions=target_repetitions,
+                    )
+                    if _norm(corrected_clean) != _norm(original):
+                        rewritten = corrected_clean
 
         # Emit nothing when the rewrite is empty (e.g. the whole clause was
-        # fillers) or not a genuine improvement over the original.
+        # fillers) or not a genuine lexical improvement over the original.
         if not rewritten.strip() or _norm(rewritten) == _norm(original):
             continue
 

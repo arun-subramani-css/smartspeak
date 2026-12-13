@@ -302,3 +302,118 @@ def test_generate_fusion_report_sync_survives_rewrite_engine_crash(monkeypatch):
     result = fusion_engine.generate_fusion_report_sync(speech, visual, None)
     assert result.rewrites == []
     assert result.smartspeak_index > 0
+
+
+# ---- Targeted Fillers & Repetition Bug Fixes ----------------------------------
+
+def test_removes_contextual_multi_word_fillers(monkeypatch):
+    """Contextual fillers like 'you know' or 'like' must be stripped from the
+    clean rewrite, not preserved intact."""
+    monkeypatch.setattr(
+        "app.services.rewrite_engine._rewrite_model_cache",
+        (None, None),  # deterministic stage verification
+    )
+    words = [
+        {"word": "if", "start": 1.0, "end": 1.2},
+        {"word": "you", "start": 1.3, "end": 1.4},
+        {"word": "know", "start": 1.5, "end": 1.7},
+        {"word": "we", "start": 1.8, "end": 2.0},
+        {"word": "won.", "start": 2.1, "end": 2.4},
+    ]
+    mistakes = [mistake(1.5, "speech", ["filler_word: you know"])]
+    rewrites = generate_rewrites({"words": words}, mistakes)
+    assert len(rewrites) == 1
+    assert "you know" not in rewrites[0].rewritten_segment.lower()
+    assert rewrites[0].rewritten_segment == "If we won."
+
+
+def test_collapses_non_adjacent_and_punctuated_repetitions(monkeypatch):
+    """Repetitions separated by ellipses, commas, or words must be collapsed,
+    not echoed back identically."""
+    monkeypatch.setattr(
+        "app.services.rewrite_engine._rewrite_model_cache",
+        (None, None),
+    )
+    words = [
+        {"word": "it", "start": 1.0, "end": 1.2},
+        {"word": "is", "start": 1.3, "end": 1.4},
+        {"word": "the", "start": 1.5, "end": 1.6},
+        {"word": "cost,", "start": 1.7, "end": 1.9},
+        {"word": "the", "start": 2.0, "end": 2.1},
+        {"word": "cost", "start": 2.2, "end": 2.4},
+        {"word": "here.", "start": 2.5, "end": 2.7},
+    ]
+    mistakes = [mistake(1.7, "speech", ["repetition: the cost"])]
+    rewrites = generate_rewrites({"words": words}, mistakes)
+    assert len(rewrites) == 1
+    assert rewrites[0].rewritten_segment.lower().count("the cost") == 1
+
+
+def test_rejects_fake_rewrites_with_only_punctuation_change(monkeypatch):
+    """If the model merely appends a period or alters whitespace without any
+    lexical change, it must be recognized as a no-op and rejected."""
+    class FakePunctuationTokenizer:
+        def __call__(self, text, **kwargs):
+            return {"input_ids": [1]}
+
+        def decode(self, ids, **kwargs):
+            # Model merely appends a period to identical words
+            return "Good morning."
+
+    class FakePunctuationModel:
+        def eval(self):
+            return self
+
+        def generate(self, **kwargs):
+            return [[1]]
+
+    monkeypatch.setattr(
+        "app.services.rewrite_engine._rewrite_model_cache",
+        (FakePunctuationTokenizer(), FakePunctuationModel()),
+    )
+    words = [
+        {"word": "good", "start": 1.0, "end": 1.3},
+        {"word": "morning", "start": 1.4, "end": 1.8},
+    ]
+    mistakes = [mistake(1.4, "speech", ["filler_word: um"])]
+    # Neither stage 1 nor stage 2 made genuine improvements over "good morning"
+    rewrites = generate_rewrites({"words": words}, mistakes)
+    assert rewrites == []
+
+
+def test_rejects_model_output_that_reintroduces_target_filler(monkeypatch):
+    """If the neural model re-introduces a stripped target filler, the engine
+    must discard the model's output and preserve the clean deterministic rewrite."""
+    class HallucinatingTokenizer:
+        def __call__(self, text, **kwargs):
+            return {"input_ids": [1]}
+
+        def decode(self, ids, **kwargs):
+            # Model hallucinated putting 'you know' back
+            return "If you know we won today."
+
+    class FakeEchoModel:
+        def eval(self):
+            return self
+
+        def generate(self, **kwargs):
+            return [[1]]
+
+    monkeypatch.setattr(
+        "app.services.rewrite_engine._rewrite_model_cache",
+        (HallucinatingTokenizer(), FakeEchoModel()),
+    )
+    words = [
+        {"word": "if", "start": 1.0, "end": 1.2},
+        {"word": "you", "start": 1.3, "end": 1.4},
+        {"word": "know", "start": 1.5, "end": 1.7},
+        {"word": "we", "start": 1.8, "end": 2.0},
+        {"word": "won.", "start": 2.1, "end": 2.4},
+    ]
+    mistakes = [mistake(1.5, "speech", ["filler_word: you know"])]
+    rewrites = generate_rewrites({"words": words}, mistakes)
+    assert len(rewrites) == 1
+    # Fallback to deterministic clean (which cleanly removed 'you know')
+    assert "you know" not in rewrites[0].rewritten_segment.lower()
+    assert rewrites[0].rewritten_segment == "If we won."
+

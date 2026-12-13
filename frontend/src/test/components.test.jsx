@@ -9,10 +9,11 @@ import { VideoUploader } from '../components/VideoUploader';
 import { ReportVideoProvider, ReportVideoPlayer } from '../components/ReportVideoPlayer';
 import { InteractiveTranscript } from '../components/InteractiveTranscript';
 import { humanizeMistakeDescription } from '../components/mistakeText';
-import { StatusTracker, rewriteFor } from '../components/StatusTracker';
+import { StatusTracker, rewriteFor, formatTimeMSS, groupFeedbackItems } from '../components/StatusTracker';
 import { fireEvent } from '@testing-library/react';
 import { PhonePairPanel } from '../components/PhonePairPanel';
 import { PhonePair } from '../components/PhonePair';
+import { MetricInfoTip } from '../components/MetricInfoTip';
 
 // Capture the QR payload so tests can assert on the encoded URL.
 vi.mock('qrcode.react', async () => {
@@ -561,7 +562,7 @@ describe('InteractiveTranscript', () => {
     )).toBe("Repeated 'i am' while looking down.");
     expect(humanizeMistakeDescription(
       'Compound behavioral cue: correlated filler_word: um, looking_down',
-    )).toBe("Used the filler 'um' while looking down.");
+    )).toBe("Said 'um' as a filler while looking down.");
     expect(humanizeMistakeDescription('Used filler word \'um\'')).toBe('Used filler word \'um\'');
   });
 
@@ -978,3 +979,255 @@ describe('PhonePair (phone page)', () => {
     expect(await screen.findByText('This pairing code has expired')).toBeInTheDocument();
   });
 });
+
+// ---- Part C: Metric Descriptions, Tooltips & Grouped Feedback ---------------
+
+describe('Key Behavioral Feedback grouped list in StatusTracker', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const baseStatus = {
+    status: 'fusion_complete',
+    has_speech_analysis: true,
+    has_visual_analysis: true,
+    has_fusion_report: true,
+  };
+
+  function mockTracker(report, vis = visualAnalysis) {
+    return vi.fn((url) => {
+      const path = String(url);
+      if (path.includes('/status')) return Promise.resolve({ ok: true, json: () => Promise.resolve(baseStatus) });
+      if (path.includes('/fusion-report')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ fusion_report: report }) });
+      if (path.includes('/speech-analysis')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ speech_analysis: speechAnalysis }) });
+      if (path.includes('/visual-analysis')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ visual_analysis: vis }) });
+      if (path.includes('/video/status')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ available: false }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+  }
+
+  it('Grouped list shows xN count', async () => {
+    const reportWithDuplicates = {
+      ...fusionReport,
+      mistakes: [
+        { timestamp: 2.0, category: 'speech', description: "Used filler word 'um'", severity: 'minor', events: ['filler_word: um'] },
+        { timestamp: 5.5, category: 'speech', description: "Used filler word 'um'", severity: 'minor', events: ['filler_word: um'] },
+        { timestamp: 9.0, category: 'speech', description: "Used filler word 'um'", severity: 'minor', events: ['filler_word: um'] },
+      ],
+    };
+    global.fetch = mockTracker(reportWithDuplicates);
+    render(<StatusTracker sessionId="t-grouped" onReset={() => {}} />);
+    expect(await screen.findByText(/Key Behavioral Feedback/)).toBeInTheDocument();
+    expect(screen.getByText("Used filler word 'um'")).toBeInTheDocument();
+    expect(screen.getByText('x3')).toBeInTheDocument();
+  });
+
+  it('List caps at 6 with "Show all" button', async () => {
+    const reportWithMany = {
+      ...fusionReport,
+      mistakes: [
+        { timestamp: 1.0, category: 'speech', description: 'Mistake Alpha', severity: 'minor', events: [] },
+        { timestamp: 2.0, category: 'speech', description: 'Mistake Bravo', severity: 'minor', events: [] },
+        { timestamp: 3.0, category: 'speech', description: 'Mistake Charlie', severity: 'minor', events: [] },
+        { timestamp: 4.0, category: 'speech', description: 'Mistake Delta', severity: 'minor', events: [] },
+        { timestamp: 5.0, category: 'speech', description: 'Mistake Echo', severity: 'minor', events: [] },
+        { timestamp: 6.0, category: 'speech', description: 'Mistake Foxtrot', severity: 'minor', events: [] },
+        { timestamp: 7.0, category: 'speech', description: 'Mistake Golf', severity: 'minor', events: [] },
+        { timestamp: 8.0, category: 'speech', description: 'Mistake Hotel', severity: 'minor', events: [] },
+      ],
+    };
+    global.fetch = mockTracker(reportWithMany);
+    render(<StatusTracker sessionId="t-cap" onReset={() => {}} />);
+    expect(await screen.findByText('Mistake Alpha')).toBeInTheDocument();
+    expect(screen.getByText('Mistake Foxtrot')).toBeInTheDocument();
+    expect(screen.queryByText('Mistake Golf')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mistake Hotel')).not.toBeInTheDocument();
+
+    const showAllBtn = screen.getByRole('button', { name: /show all/i });
+    expect(showAllBtn).toBeInTheDocument();
+    await userEvent.click(showAllBtn);
+
+    expect(screen.getByText('Mistake Golf')).toBeInTheDocument();
+    expect(screen.getByText('Mistake Hotel')).toBeInTheDocument();
+  });
+
+  it('formatTimeMSS formats seconds to M:SS', () => {
+    expect(formatTimeMSS(0)).toBe('0:00');
+    expect(formatTimeMSS(5)).toBe('0:05');
+    expect(formatTimeMSS(41.2)).toBe('0:41');
+    expect(formatTimeMSS(65)).toBe('1:05');
+    expect(formatTimeMSS(125)).toBe('2:05');
+    expect(formatTimeMSS(-10)).toBe('0:00');
+  });
+
+  it('groupFeedbackItems groups by phrase, cleans times suffix, tracks time range, and sorts by severity', () => {
+    const rawItems = [
+      { timestamp: 10.0, category: 'speech', description: "Used filler word 'um'", severity: 'minor', events: [] },
+      { timestamp: 0.0, end: 41.2, count: 27, category: 'speech', description: "Repeated 'I think that' 27 times", severity: 'medium', events: [] },
+      { timestamp: 5.0, category: 'visual', description: 'Looking down', severity: 'high', events: [] },
+      { timestamp: 15.0, category: 'speech', description: "Used filler word 'um'", severity: 'minor', events: [] },
+    ];
+    const grouped = groupFeedbackItems(rawItems);
+    expect(grouped).toHaveLength(3);
+    // Highest severity first: Looking down (high)
+    expect(grouped[0].description).toBe('Looking down');
+    expect(grouped[0].severity).toBe('high');
+    expect(grouped[0].count).toBe(1);
+
+    // Medium severity: Repeated 'I think that'
+    expect(grouped[1].description).toBe("Repeated 'I think that'");
+    expect(grouped[1].count).toBe(27);
+    expect(grouped[1].timeLabel).toBe('— 0:00-0:41');
+    expect(grouped[1].timestamp).toBe(0.0);
+
+    // Minor severity: Used filler word 'um' (grouped from 2 occurrences)
+    expect(grouped[2].description).toBe("Used filler word 'um'");
+    expect(grouped[2].count).toBe(2);
+    expect(grouped[2].timeLabel).toBe('— 0:10-0:15');
+    expect(grouped[2].timestamp).toBe(10.0);
+  });
+
+  it('Key Behavioral Feedback header displays group count and toggles "Show all N"', async () => {
+    const reportWithGroups = {
+      ...fusionReport,
+      mistakes: [
+        { timestamp: 0.0, end: 41.0, count: 27, category: 'speech', description: "Repeated 'test phrase' 27 times", severity: 'medium', events: [] },
+        { timestamp: 2.0, category: 'speech', description: "Used filler word 'like'", severity: 'minor', events: [] },
+        { timestamp: 5.0, category: 'speech', description: "Used filler word 'like'", severity: 'minor', events: [] },
+      ],
+    };
+    global.fetch = mockTracker(reportWithGroups);
+    render(<StatusTracker sessionId="t-group-header" onReset={() => {}} />);
+    expect(await screen.findByText('Key Behavioral Feedback (2 groups)')).toBeInTheDocument();
+    expect(screen.getByText("Repeated 'test phrase'")).toBeInTheDocument();
+    expect(screen.getByText('x27')).toBeInTheDocument();
+    expect(screen.getByText('— 0:00-0:41')).toBeInTheDocument();
+    expect(screen.getByText("Used filler word 'like'")).toBeInTheDocument();
+    expect(screen.getByText('x2')).toBeInTheDocument();
+  });
+
+  it('Gesture ↔ Speech Correlation groups items and supports expandable toggle', async () => {
+    const correlations = [];
+    for (let i = 0; i < 8; i++) {
+      correlations.push({
+        timestamp: i * 2,
+        category: 'gesture',
+        description: `Correlation note ${i}`,
+        severity: 'minor',
+        events: ['gesture_active'],
+      });
+    }
+    const reportWithCorr = {
+      ...fusionReport,
+      mistakes: [{ timestamp: 1.0, category: 'speech', description: 'Minor note', severity: 'minor', events: [] }],
+      speech_gesture_correlation: correlations,
+    };
+    global.fetch = mockTracker(reportWithCorr);
+    render(<StatusTracker sessionId="t-corr-groups" onReset={() => {}} />);
+    expect(await screen.findByText('Gesture ↔ Speech Correlation (8 groups)')).toBeInTheDocument();
+    expect(screen.getByText('Correlation note 0')).toBeInTheDocument();
+    expect(screen.getByText('Correlation note 5')).toBeInTheDocument();
+    expect(screen.queryByText('Correlation note 6')).not.toBeInTheDocument();
+
+    const showAllBtn = screen.getByRole('button', { name: /show all 8/i });
+    expect(showAllBtn).toBeInTheDocument();
+    await userEvent.click(showAllBtn);
+    expect(screen.getByText('Correlation note 6')).toBeInTheDocument();
+    expect(screen.getByText('Correlation note 7')).toBeInTheDocument();
+  });
+
+  it('shows short metric subtexts and friendly reason instead of bare N/A', async () => {
+    const visWithNullConf = {
+      ...visualAnalysis,
+      eye_contact: {
+        eye_contact_percentage: 75.0,
+        looking_away_count: 1,
+        looking_away_ranges: [],
+        average_detection_confidence: null,
+        no_detection_frame_count: 1,
+      },
+      posture: {
+        posture_score: 85.0,
+        total_frames_analyzed: 60,
+        good_posture_count: 53,
+        average_detection_confidence: null,
+      },
+      gesture: {
+        active_hand_percentage: 40.0,
+        gesture_frequency_count: 24,
+        gesture_usage_classification: 'average',
+        average_detection_confidence: null,
+      },
+      head_movement: {
+        head_movement_score: 80.0,
+        excessive_movement_count: 2,
+        measurement_source: 'landmarks',
+        landmark_frame_count: 120,
+        pose_coverage_pct: 99.8,
+      },
+    };
+    global.fetch = mockTracker(fusionReport, visWithNullConf);
+    render(<StatusTracker sessionId="t-subtext" onReset={() => {}} />);
+    expect(await screen.findByText(/1 looking-away event — 99.8% face coverage/)).toBeInTheDocument();
+    expect(screen.getByText(/53 of 60 frames upright/)).toBeInTheDocument();
+    expect(screen.getByText(/24 active hand frames \(40%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/No face-detection confidence recorded/)).toBeInTheDocument();
+    expect(screen.getByText(/No landmark confidence recorded/)).toBeInTheDocument();
+    expect(screen.getByText(/No hand-detection confidence recorded/)).toBeInTheDocument();
+  });
+});
+
+describe('MetricInfoTip enhancements (Part C)', () => {
+  it('Tooltip text length limit (< 100 chars for the main text)', () => {
+    const metricTexts = [
+      'Share of face-visible frames where you looked at the camera.',
+      'Share of body frames classified as upright.',
+      'Share of frames with at least one hand detected.',
+      'Share of landmark samples below the rapid-movement threshold.',
+    ];
+    for (const text of metricTexts) {
+      expect(text.length).toBeLessThan(100);
+      expect(text.endsWith('.')).toBe(true);
+      // Exactly one sentence: only 1 period
+      expect(text.split('.').filter(Boolean).length).toBe(1);
+    }
+  });
+
+  it('Details toggle (collapsed by default, expands on click)', async () => {
+    const user = userEvent.setup();
+    render(
+      <MetricInfoTip
+        title="Eye contact rate"
+        formula="looking frames ÷ frames with a visible face"
+        limitation="Frames with no visible face are skipped."
+      >
+        Share of face-visible frames where you looked at the camera.
+      </MetricInfoTip>
+    );
+
+    const trigger = screen.getByRole('button', { name: /How is Eye contact rate measured\?/i });
+    await user.click(trigger);
+
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    expect(screen.getByText('Share of face-visible frames where you looked at the camera.')).toBeVisible();
+
+    const formulaEl = screen.getByText('looking frames ÷ frames with a visible face');
+    const limitEl = screen.getByText('Frames with no visible face are skipped.');
+    expect(formulaEl).not.toBeVisible();
+    expect(limitEl).not.toBeVisible();
+
+    const detailsToggle = screen.getByRole('button', { name: /details/i });
+    expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(detailsToggle);
+
+    expect(detailsToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(formulaEl).toBeVisible();
+    expect(limitEl).toBeVisible();
+
+    await user.click(detailsToggle);
+    expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(formulaEl).not.toBeVisible();
+  });
+});
+

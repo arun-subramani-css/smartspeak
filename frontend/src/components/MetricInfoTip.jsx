@@ -11,26 +11,25 @@ import { Info } from 'lucide-react';
  * Accessibility: the trigger is a real <button> with aria-describedby wired
  * to the tooltip, so keyboard focus shows the same content as hover; Escape
  * dismisses; touch activation toggles the popover.
- *
- * The `formula` and `limitation` strings passed in must come from the real
- * implementation — never invent them.
  */
 export function MetricInfoTip({ title, children, formula, limitation }) {
   const [open, setOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
-  // Distinguishes hover-open from click/keyboard-toggle: while the pointer
-  // is over the trigger, clicking must not immediately re-close the tooltip
-  // (mouseenter opens, then click would toggle it shut).
-  const hoverRef = useRef(false);
+  const isOpenFromClickRef = useRef(false);
 
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        isOpenFromClickRef.current = false;
+        setOpen(false);
+      }
     };
     const onKey = (e) => {
       if (e.key === 'Escape') {
+        isOpenFromClickRef.current = false;
         setOpen(false);
         btnRef.current?.focus();
       }
@@ -46,7 +45,16 @@ export function MetricInfoTip({ title, children, formula, limitation }) {
   const tipId = `tip-${React.useId().replace(/:/g, '')}`;
 
   return (
-    <span ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
+    <span
+      ref={wrapRef}
+      style={{ position: 'relative', display: 'inline-flex' }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => {
+        if (!isOpenFromClickRef.current) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
         ref={btnRef}
         type="button"
@@ -55,25 +63,53 @@ export function MetricInfoTip({ title, children, formula, limitation }) {
         aria-describedby={open ? tipId : undefined}
         aria-expanded={open}
         onClick={() => {
-          // Hover already opened it — a click (mouse or keyboard activation
-          // while hovering) keeps it open; otherwise toggle (touch/keyboard).
-          if (hoverRef.current) {
-            setOpen(true);
-          } else {
-            setOpen((o) => !o);
-          }
+          isOpenFromClickRef.current = true;
+          setOpen(true);
         }}
-        onMouseEnter={() => { hoverRef.current = true; setOpen(true); }}
-        onMouseLeave={() => { hoverRef.current = false; setOpen(false); }}
       >
         <Info size={12} />
       </button>
       {open && (
         <span role="tooltip" id={tipId} className="metric-tip">
           <strong>{title}</strong>
-          {children}
-          {formula && <span className="tip-formula">{formula}</span>}
-          {limitation && <span className="tip-limit">{limitation}</span>}
+          <span className="tip-summary">{children}</span>
+          {(formula || limitation) && (
+            <div className="tip-details-section" style={{ marginTop: '6px' }}>
+              <button
+                type="button"
+                className="tip-details-toggle"
+                aria-expanded={detailsOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetailsOpen((prev) => !prev);
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '2px 0',
+                  color: '#93c5fd',
+                  fontSize: '0.7rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                Details {detailsOpen ? '▴' : '▾'}
+              </button>
+              <div
+                className="tip-details-content"
+                style={{
+                  display: detailsOpen ? 'block' : 'none',
+                  marginTop: '4px',
+                }}
+              >
+                {formula && <span className="tip-formula">{formula}</span>}
+                {limitation && <span className="tip-limit">{limitation}</span>}
+              </div>
+            </div>
+          )}
         </span>
       )}
     </span>

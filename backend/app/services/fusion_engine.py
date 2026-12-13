@@ -7,13 +7,13 @@ from typing import Any, Dict, List, Optional, Tuple
 # Human-readable phrasing for visual-event machine labels used in compound
 # mistake descriptions ("looking_down" -> "looking down" etc.).
 _VISUAL_PHRASES = {
-    "looking_away": "looking away from the camera",
+    "looking_away": "looking away",
     "looking_down": "looking down",
     "looking_up": "looking up",
     "poor_posture": "slouching",
-    "excessive_head_movement": "rapid head movement",
-    "head_movement": "rapid head movement",
-    "gesture_flag": "distracting hand movement",
+    "excessive_head_movement": "moving head a lot",
+    "head_movement": "moving head a lot",
+    "gesture_flag": "distracting hand movements",
 }
 
 
@@ -21,7 +21,7 @@ def _humanize_compound_events(events: List[str]) -> str:
     """Turns correlated event labels into coach language.
 
     'repetition: i am', 'filler_word: um (x2)', 'looking_down' become
-    "Repeated 'i am' while looking down." / "Used the filler 'um' twice while
+    "Repeated 'i am' while looking down." / "Said 'um' 2 times while
     looking down." Falls back to a readable join for unknown labels.
     """
     speech: List[str] = []
@@ -44,8 +44,8 @@ def _humanize_compound_events(events: List[str]) -> str:
         if prefix == "repetition":
             speech.append(f"Repeated '{value}'{count_word}")
         elif prefix == "filler_word":
-            times = f" {count} times" if count > 1 else ""
-            speech.append(f"Used the filler '{value}'{times}")
+            phrase = f"Said '{value}' {count} times" if count > 1 else f"Said '{value}' as a filler"
+            speech.append(phrase)
         elif prefix == "long_pause":
             speech.append(f"A {value} pause")
         elif prefix in _VISUAL_PHRASES:
@@ -74,6 +74,53 @@ from app.services.delivery_dynamics import compute_delivery_dynamics
 from app.services.rewrite_engine import generate_rewrites
 
 logger = logging.getLogger("smartspeak.fusion_engine")
+
+
+def _compute_session_duration(
+    speech_analysis: Optional[Dict[str, Any]],
+    visual_analysis: Optional[Dict[str, Any]],
+) -> float:
+    max_t = 0.0
+    if speech_analysis:
+        wpm = speech_analysis.get("wpm_data") or {}
+        if wpm.get("total_speaking_duration_seconds"):
+            max_t = max(max_t, float(wpm["total_speaking_duration_seconds"]))
+        for w in speech_analysis.get("words") or []:
+            end = w.get("end") if isinstance(w, dict) else getattr(w, "end", None)
+            if end is not None:
+                max_t = max(max_t, float(end))
+        for p in speech_analysis.get("long_pauses") or []:
+            e = p.get("end_time") if isinstance(p, dict) else getattr(p, "end_time", None)
+            if e is not None:
+                max_t = max(max_t, float(e))
+        for fw in speech_analysis.get("filler_words") or []:
+            t = fw.get("timestamp") if isinstance(fw, dict) else getattr(fw, "timestamp", None)
+            if t is not None:
+                max_t = max(max_t, float(t))
+        for r in speech_analysis.get("repetitions") or []:
+            t = (r.get("end") or r.get("timestamp")) if isinstance(r, dict) else (getattr(r, "end", None) or getattr(r, "timestamp", None))
+            if t is not None:
+                max_t = max(max_t, float(t))
+
+    if visual_analysis:
+        gesture = visual_analysis.get("gesture") or {}
+        if gesture.get("session_duration_seconds"):
+            max_t = max(max_t, float(gesture["session_duration_seconds"]))
+        eye = visual_analysis.get("eye_contact") or {}
+        for r in eye.get("looking_away_ranges") or []:
+            e = r.get("end_time") if isinstance(r, dict) else getattr(r, "end_time", None)
+            if e is not None:
+                max_t = max(max_t, float(e))
+        posture = visual_analysis.get("posture") or {}
+        for r in posture.get("poor_posture_ranges") or []:
+            e = r.get("end_time") if isinstance(r, dict) else getattr(r, "end_time", None)
+            if e is not None:
+                max_t = max(max_t, float(e))
+        head = visual_analysis.get("head_movement") or {}
+        for t in head.get("excessive_movement_timestamps") or []:
+            max_t = max(max_t, float(t))
+
+    return max_t
 
 
 def correlate_events(
@@ -120,10 +167,11 @@ def correlate_events(
 
         for r in speech_analysis.get("repetitions", []):
             ts = float(r.get("timestamp", 0.0))
+            end_ts = float(r.get("end", ts)) if r.get("end") is not None else ts
             speech_events.append({
                 "type": "repetition",
                 "start": ts,
-                "end": ts,
+                "end": end_ts,
                 "timestamp": ts,
                 "label": f"repetition: {r.get('phrase', '')}",
                 "detail": r
@@ -175,7 +223,20 @@ def correlate_events(
     speech_events.sort(key=lambda x: x["start"])
     visual_events.sort(key=lambda x: x["start"])
 
-    # 3. Detect cross-modal overlaps within ±window_seconds
+    # 3. Detect session duration & filter session-wide visual events (>80% of session)
+    session_duration = _compute_session_duration(speech_analysis, visual_analysis)
+    session_wide_visual: List[Dict[str, Any]] = []
+    normal_visual_events: List[Dict[str, Any]] = []
+
+    for v_ev in visual_events:
+        dur = float(v_ev["end"] - v_ev["start"])
+        if session_duration > 0 and (dur / session_duration) > 0.80:
+            v_ev["is_session_wide"] = True
+            session_wide_visual.append(v_ev)
+        else:
+            normal_visual_events.append(v_ev)
+
+    # 4. Detect cross-modal overlaps within ±window_seconds (excluding session-wide visual states)
     matched_speech_indices = set()
     matched_visual_indices = set()
     compound_events: List[Dict[str, Any]] = []
@@ -184,7 +245,7 @@ def correlate_events(
         s_start, s_end = s_ev["start"], s_ev["end"]
         overlapping_visuals = []
 
-        for v_idx, v_ev in enumerate(visual_events):
+        for v_idx, v_ev in enumerate(normal_visual_events):
             v_start, v_end = v_ev["start"], v_ev["end"]
             
             # Check temporal interval proximity within ±window_seconds
@@ -215,7 +276,8 @@ def correlate_events(
                 else:
                     deduped_labels.append(lbl)
 
-            compound_timestamp = round(min(s_ev["timestamp"], *(v["timestamp"] for _, v in overlapping_visuals)), 2)
+            # Use speech event's start timestamp (not min of pair)
+            compound_timestamp = round(s_ev["timestamp"], 2)
             
             compound_events.append({
                 "timestamp": compound_timestamp,
@@ -226,9 +288,10 @@ def correlate_events(
             })
 
     unassigned_speech = [ev for idx, ev in enumerate(speech_events) if idx not in matched_speech_indices]
-    unassigned_visual = [ev for idx, ev in enumerate(visual_events) if idx not in matched_visual_indices]
+    unassigned_visual = [ev for idx, ev in enumerate(normal_visual_events) if idx not in matched_visual_indices] + session_wide_visual
 
     compound_events.sort(key=lambda x: x["timestamp"])
+    unassigned_visual.sort(key=lambda x: x["timestamp"])
     return compound_events, unassigned_speech, unassigned_visual
 
 
@@ -297,7 +360,7 @@ def detect_mistakes(
             mistakes.append(MistakeItem(
                 timestamp=ts,
                 category="speech",
-                description=f"Used filler word '{word}'",
+                description=f"Said '{word}' as a filler",
                 severity="minor",
                 events=[ev["label"]]
             ))
@@ -305,10 +368,10 @@ def detect_mistakes(
             dur = float(detail.get("duration", 0.0))
             if dur >= 6.0:
                 sev = "high"
-                desc = f"Extended awkward silence ({dur:.1f}s)"
+                desc = f"Very long silence ({dur:.1f}s)"
             elif dur >= 4.0:
                 sev = "medium"
-                desc = f"Noticeable hesitation pause ({dur:.1f}s)"
+                desc = f"Long pause ({dur:.1f}s)"
             else:
                 sev = "minor"
                 desc = f"Brief pause ({dur:.1f}s)"
@@ -327,7 +390,7 @@ def detect_mistakes(
             mistakes.append(MistakeItem(
                 timestamp=ts,
                 category="speech",
-                description=f"Repeated phrase '{phrase}' ({cnt}x)",
+                description=f"Repeated '{phrase}' {cnt} times",
                 severity=sev,
                 events=[ev["label"]]
             ))
@@ -341,15 +404,16 @@ def detect_mistakes(
         if t == "eye_contact":
             dur = float(detail.get("duration", 0.0))
             cat = detail.get("category", "looking_away")
+            direction = cat.replace("looking_", "").replace("_", " ")
             if dur >= 6.0:
                 sev = "high"
-                desc = f"Sustained eye contact loss ({cat.replace('_', ' ')} for {dur:.1f}s)"
+                desc = f"Looked {direction} too long ({dur:.1f}s)"
             elif dur >= 4.0:
                 sev = "medium"
-                desc = f"Looking away from audience ({cat.replace('_', ' ')} for {dur:.1f}s)"
+                desc = f"Looked {direction} for {dur:.1f}s"
             else:
                 sev = "minor"
-                desc = f"Brief gaze shift ({cat.replace('_', ' ')} for {dur:.1f}s)"
+                desc = f"Glanced {direction} ({dur:.1f}s)"
 
             mistakes.append(MistakeItem(
                 timestamp=ts,
@@ -362,13 +426,13 @@ def detect_mistakes(
             dur = float(detail.get("duration", 0.0))
             if dur >= 6.0:
                 sev = "high"
-                desc = f"Sustained slouching or torso lean ({dur:.1f}s)"
+                desc = f"Slouched too long ({dur:.1f}s)"
             elif dur >= 4.0:
                 sev = "medium"
-                desc = f"Noticeable poor posture ({dur:.1f}s)"
+                desc = f"Slouched for {dur:.1f}s"
             else:
                 sev = "minor"
-                desc = f"Brief posture deviation ({dur:.1f}s)"
+                desc = f"Brief slouch ({dur:.1f}s)"
 
             mistakes.append(MistakeItem(
                 timestamp=ts,
@@ -381,7 +445,7 @@ def detect_mistakes(
             mistakes.append(MistakeItem(
                 timestamp=ts,
                 category="visual",
-                description="Excessive or abrupt head movement detected",
+                description="Moved head too much",
                 severity="minor",
                 events=[ev["label"]]
             ))
@@ -1003,8 +1067,8 @@ def correlate_speech_and_gestures(
                 timestamp=round((s + e) / 2, 2),
                 category="compound",
                 description=(
-                    f"Gesturing while verbal fluency drops: {fillers_near} filler "
-                    "words during an active gesture segment"
+                    f"Gestured while saying {fillers_near} filler "
+                    f"{'word' if fillers_near == 1 else 'words'}"
                 ),
                 severity="medium" if fillers_near >= 5 else "minor",
                 events=["gesture_active", "filler_words"],
@@ -1015,8 +1079,8 @@ def correlate_speech_and_gestures(
                 timestamp=round((s + e) / 2, 2),
                 category="compound",
                 description=(
-                    f"Hands emphasize while speech stalls: {stall_count} long "
-                    "pauses overlap this gesture segment"
+                    f"Gestured through {stall_count} long "
+                    f"{'pause' if stall_count == 1 else 'pauses'}"
                 ),
                 severity="minor",
                 events=["gesture_active", "long_pause"],
@@ -1025,7 +1089,7 @@ def correlate_speech_and_gestures(
             insights.append(MistakeItem(
                 timestamp=round((s + e) / 2, 2),
                 category="compound",
-                description="Well-timed gestures aligned with fluent speech",
+                description="Good gestures with fluent speech",
                 severity="minor",
                 events=["gesture_active", "fluent"],
             ))

@@ -305,3 +305,45 @@ def test_faster_whisper_vad_config_keeps_speech(monkeypatch, tmp_path):
     assert captured["vad_parameters"]["min_silence_duration_ms"] == 500
     assert text == ""
     assert words_out == []
+
+
+# --------------------------------------------------------------------------- #
+# Repetition run collapsing and cyclic rotation deduplication (Part B1)
+# --------------------------------------------------------------------------- #
+
+def test_detect_repetitions_collapses_27x_hallucination_to_single_event():
+    phrase = ["i", "am", "the", "rune", "chita"]
+    words = _words(phrase * 27, start=0.0, step=0.3)
+    reps = detect_repetitions(words)
+
+    assert len(reps) == 1
+    assert reps[0].phrase == "i am the rune chita"
+    assert reps[0].count == 27
+    assert reps[0].timestamp == words[0].start
+    assert reps[0].end == words[-1].end
+
+
+def test_detect_repetitions_rotations_not_duplicated():
+    # Consecutive repetitions with cyclic rotations (e.g. "a b c" repeated)
+    words = _words(["a", "b", "c"] * 4, start=0.0, step=0.5)
+    reps = detect_repetitions(words)
+
+    assert len(reps) == 1
+    assert reps[0].phrase == "a b c"
+    assert reps[0].count == 4
+
+    # Also test non-identical alternating rotations do not create separate events
+    words_rot = _words(["a", "b", "c", "a", "b", "c", "b", "c", "a", "b", "c", "a"], start=0.0, step=0.5)
+    reps_rot = detect_repetitions(words_rot)
+    assert len(reps_rot) == 1
+
+
+def test_detect_repetitions_keeps_real_2x_repeat():
+    words = _words(["thank", "you", "thank", "you"], start=0.0, step=0.5)
+    reps = detect_repetitions(words)
+
+    assert len(reps) == 1
+    assert reps[0].phrase == "thank you"
+    assert reps[0].count == 2
+    assert reps[0].timestamp == words[0].start
+    assert reps[0].end == words[3].end

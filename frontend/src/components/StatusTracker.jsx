@@ -7,7 +7,6 @@ import { TimelineChart } from './TimelineChart';
 import { ReportVideoProvider, ReportVideoPlayer, useReportVideo } from './ReportVideoPlayer';
 import { InteractiveTranscript } from './InteractiveTranscript';
 import { ImprovementPlan } from './ImprovementPlan';
-import { DeliveryDynamics } from './DeliveryDynamics';
 import { GitCompare } from 'lucide-react';
 import { apiFetch, APIError } from '../api/client';
 import { humanizeMistakeDescription } from './mistakeText';
@@ -67,6 +66,104 @@ function RewriteCallout({ rewrite }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Formats seconds into M:SS time format.
+ */
+export function formatTimeMSS(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Group feedback items (mistakes or gesture correlations) by category & text.
+ * Sorts by severity (high > medium > minor) and tracks start, end, counts.
+ */
+export function groupFeedbackItems(items) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+
+  const groupedMap = new Map();
+
+  for (const m of items) {
+    let text = humanizeMistakeDescription(m.description, m.events);
+    let itemRepeatCount = 1;
+    if (m.count != null && Number(m.count) > 1) {
+      itemRepeatCount = Number(m.count);
+    } else {
+      const matchTimes = (m.description || '').match(/(\d+)\s*times/i);
+      if (matchTimes) {
+        itemRepeatCount = Number(matchTimes[1]) || 1;
+      }
+    }
+
+    const repeatTimesMatch = text.match(/^(Repeated\s+'[^']+')\s+\d+\s+times$/i);
+    if (repeatTimesMatch) {
+      text = repeatTimesMatch[1];
+    }
+
+    const key = `${m.category || 'other'}:${text}`;
+    const t = Number(m.timestamp) || 0;
+    const endT = Number(m.end != null ? m.end : (m.detail?.end || t));
+
+    if (!groupedMap.has(key)) {
+      groupedMap.set(key, {
+        description: text,
+        severity: m.severity || 'minor',
+        timestamp: t,
+        timestamps: [t],
+        start: t,
+        end: endT,
+        count: itemRepeatCount,
+        events: m.events,
+        raw: m,
+      });
+    } else {
+      const entry = groupedMap.get(key);
+      entry.count += itemRepeatCount;
+      entry.timestamps.push(t);
+      entry.start = Math.min(entry.start, t);
+      entry.timestamp = entry.start;
+      entry.end = Math.max(entry.end, endT);
+      const SEV_ORDER = { high: 0, medium: 1, minor: 2 };
+      if ((SEV_ORDER[m.severity] ?? 3) < (SEV_ORDER[entry.severity] ?? 3)) {
+        entry.severity = m.severity;
+      }
+    }
+  }
+
+  const grouped = Array.from(groupedMap.values()).map((entry) => {
+    let timeLabel = `@${Number(entry.timestamp).toFixed(1)}s`;
+    if (entry.end > entry.start) {
+      timeLabel = `— ${formatTimeMSS(entry.start)}-${formatTimeMSS(entry.end)}`;
+    } else if (entry.timestamps.length > 1) {
+      const minT = Math.min(...entry.timestamps);
+      const maxT = Math.max(...entry.timestamps);
+      if (maxT > minT) {
+        timeLabel = `— ${formatTimeMSS(minT)}-${formatTimeMSS(maxT)}`;
+      } else {
+        timeLabel = `@${formatTimeMSS(minT)}`;
+      }
+    } else {
+      timeLabel = `@${formatTimeMSS(entry.timestamp)}`;
+    }
+
+    return {
+      ...entry,
+      timeLabel,
+    };
+  });
+
+  const SEVERITY_ORDER = { high: 0, medium: 1, minor: 2 };
+  grouped.sort((a, b) => {
+    const sDiff = (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3);
+    if (sDiff !== 0) return sDiff;
+    return a.timestamp - b.timestamp;
+  });
+
+  return grouped;
 }
 
 function scoreColor(v) {
@@ -129,6 +226,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   const [copied, setCopied] = useState(false);
   const [showAllFrames, setShowAllFrames] = useState(false);
   const [selectedFrameSrc, setSelectedFrameSrc] = useState(null);
+  const [showAllMistakes, setShowAllMistakes] = useState(false);
+  const [showAllCorrelations, setShowAllCorrelations] = useState(false);
 
   // --- Session isolation -------------------------------------------------
   // Every in-flight response is validated against the *currently active*
@@ -634,7 +733,6 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
             {/* Improvement Plan — prescriptive actions, above the score */}
             <ImprovementPlan fusionReport={fusionReport} />
-            <DeliveryDynamics fusionReport={fusionReport} />
 
             {/* Overall Performance & SmartSpeak Index Hero Card */}
             {fusionReport && (
@@ -774,20 +872,24 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 <ScoreBreakdownPanel breakdown={breakdown} />
 
                 {/* Behavioral Cues & Feedback */}
-                {fusionReport.mistakes && fusionReport.mistakes.length > 0 && (
-                  <div style={{
-                    marginTop: '18px',
-                    paddingTop: '16px',
-                    borderTop: '1px solid var(--border-subtle)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px'
-                  }}>
-                    <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
-                      Key Behavioral Feedback ({fusionReport.mistakes.length} moments identified)
-                    </span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>                        {fusionReport.mistakes.slice(0, 5).map((m, idx) => (
-                          <Seekable key={idx} t={m.timestamp} as="div" style={{
+                {fusionReport.mistakes && fusionReport.mistakes.length > 0 && (() => {
+                  const groupedMistakes = groupFeedbackItems(fusionReport.mistakes);
+                  const displayedMistakes = showAllMistakes ? groupedMistakes : groupedMistakes.slice(0, 6);
+                  return (
+                    <div style={{
+                      marginTop: '18px',
+                      paddingTop: '16px',
+                      borderTop: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px'
+                    }}>
+                      <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                        Key Behavioral Feedback ({groupedMistakes.length} {groupedMistakes.length === 1 ? 'group' : 'groups'})
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {displayedMistakes.map((item, idx) => (
+                          <Seekable key={idx} t={item.timestamp} as="div" style={{
                             background: 'var(--bg-subtle)',
                             borderRadius: '8px',
                             padding: '6px 12px',
@@ -803,65 +905,130 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               width: '8px',
                               height: '8px',
                               borderRadius: '50%',
-                              background: m.severity === 'high' ? '#dc2626' : m.severity === 'medium' ? '#b45309' : '#1d4ed8',
+                              background: item.severity === 'high' ? '#dc2626' : item.severity === 'medium' ? '#b45309' : '#1d4ed8',
                               flexShrink: 0
                             }} />
-                            <span>{humanizeMistakeDescription(m.description, m.events)}</span>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>@{Number(m.timestamp).toFixed(1)}s</span>
+                            <span>{item.description}</span>
+                            {item.count > 1 && (
+                              <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: '10px',
+                                background: 'rgba(0, 0, 0, 0.06)',
+                                color: 'var(--text-secondary)'
+                              }}>
+                                x{item.count}
+                              </span>
+                            )}
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{item.timeLabel}</span>
                           </Seekable>
-                      ))}
-                    </div>
-                    {/* AI suggested rewrites for the flagged speech moments
-                        above (filler words / repetitions only). */}
-                    {fusionReport.rewrites?.length > 0 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-                        {fusionReport.mistakes.slice(0, 5).map((m, idx) => {
-                          const rewrite = rewriteFor(fusionReport.rewrites, m);
-                          return rewrite ? <RewriteCallout key={`rewrite-${idx}`} rewrite={rewrite} /> : null;
-                        })}
+                        ))}
+                        {groupedMistakes.length > 6 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllMistakes((s) => !s)}
+                            style={{
+                              background: 'none',
+                              border: '1px solid var(--border-subtle)',
+                              borderRadius: '8px',
+                              padding: '6px 12px',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              color: 'var(--accent)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {showAllMistakes ? 'Show less' : `Show all ${groupedMistakes.length}`}
+                          </button>
+                        )}
                       </div>
-                    )}
-                  </div>
-                )}
+                      {/* AI suggested rewrites for the flagged speech moments
+                          above (filler words / repetitions only). */}
+                      {fusionReport.rewrites?.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                          {displayedMistakes.map((item, idx) => {
+                            const rewrite = rewriteFor(fusionReport.rewrites, item.raw);
+                            return rewrite ? <RewriteCallout key={`rewrite-${idx}`} rewrite={rewrite} /> : null;
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Gesture ↔ Speech Correlation Insights */}
-                {fusionReport.speech_gesture_correlation && fusionReport.speech_gesture_correlation.length > 0 && (
-                  <div style={{
-                    marginTop: '14px',
-                    paddingTop: '14px',
-                    borderTop: '1px solid rgba(255, 255, 255, 0.15)'
-                  }}>
-                    <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
-                      Gesture ↔ Speech Correlation ({fusionReport.speech_gesture_correlation.length})
-                    </span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
-                      {fusionReport.speech_gesture_correlation.slice(0, 6).map((c, i) => (
-                        <Seekable key={i} t={c.timestamp} as="div" style={{
-                          background: 'var(--bg-subtle)',
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: '8px',
-                          padding: '6px 12px',
-                          fontSize: '0.8rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          color: 'var(--text-primary)',
-                          transition: 'background 0.15s ease'
-                        }}>
-                          <span style={{
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            flexShrink: 0,
-                            background: c.events?.includes('fluent') ? '#15803d' : (c.severity === 'medium' ? '#b45309' : '#1d4ed8')
-                          }} />
-                          <span>{humanizeMistakeDescription(c.description, c.events)}</span>
-                          <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>@{Number(c.timestamp).toFixed(1)}s</span>
-                        </Seekable>
-                      ))}
+                {fusionReport.speech_gesture_correlation && fusionReport.speech_gesture_correlation.length > 0 && (() => {
+                  const groupedCorrelations = groupFeedbackItems(fusionReport.speech_gesture_correlation);
+                  const displayedCorrelations = showAllCorrelations ? groupedCorrelations : groupedCorrelations.slice(0, 6);
+                  return (
+                    <div style={{
+                      marginTop: '14px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid rgba(255, 255, 255, 0.15)'
+                    }}>
+                      <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                        Gesture ↔ Speech Correlation ({groupedCorrelations.length} {groupedCorrelations.length === 1 ? 'group' : 'groups'})
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+                        {displayedCorrelations.map((c, i) => (
+                          <Seekable key={i} t={c.timestamp} as="div" style={{
+                            background: 'var(--bg-subtle)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: '8px',
+                            padding: '6px 12px',
+                            fontSize: '0.8rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            color: 'var(--text-primary)',
+                            transition: 'background 0.15s ease'
+                          }}>
+                            <span style={{
+                              width: '8px',
+                              height: '8px',
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              background: c.events?.includes('fluent') ? '#15803d' : (c.severity === 'medium' ? '#b45309' : '#1d4ed8')
+                            }} />
+                            <span>{c.description}</span>
+                            {c.count > 1 && (
+                              <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: '10px',
+                                background: 'rgba(0, 0, 0, 0.06)',
+                                color: 'var(--text-secondary)'
+                              }}>
+                                x{c.count}
+                              </span>
+                            )}
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{c.timeLabel}</span>
+                          </Seekable>
+                        ))}
+                        {groupedCorrelations.length > 6 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllCorrelations((s) => !s)}
+                            style={{
+                              background: 'none',
+                              border: '1px solid var(--border-subtle)',
+                              borderRadius: '8px',
+                              padding: '6px 12px',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              color: 'var(--accent)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {showAllCorrelations ? 'Show less' : `Show all ${groupedCorrelations.length}`}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
                 </div>
               </div>
             )}
@@ -1101,7 +1268,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula="mean of Whisper's per-word probabilities"
                               limitation="This is the model's own average per-word probability — not a calibrated measure of transcription accuracy."
                             >
-                              The average probability the speech model assigned to each transcribed word. Higher means the model was more certain of the words it chose.
+                              The average confidence score assigned to each transcribed word.
                             </MetricInfoTip>
                           </span>
                         )}
@@ -1147,7 +1314,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula={`vocabulary: ${(speechAnalysis.filler_vocabulary || ['um', 'uh', 'like', 'you know', 'actually', 'basically']).join(', ')}; denominator: ${speechAnalysis.wpm_data?.total_words || 0} total words`}
                               limitation="Detected from the word-level transcript, not the audio. 'um'/'uh' always flag; 'like', 'actually', 'basically', 'you know' flag only in non-grammatical (filler) context via POS tagging."
                             >
-                              Fillers are matched against the transcription vocabulary above using part-of-speech context, so ordinary grammatical uses (e.g. comparative "like") are not counted.
+                              Filler words detected using context so normal grammatical uses are not flagged.
                             </MetricInfoTip>
                           </h4>
                           <span className="badge-pill" style={{ background: speechAnalysis.filler_word_count > 0 ? '#fffbeb' : '#ecfdf5', color: speechAnalysis.filler_word_count > 0 ? '#b45309' : '#0f766e' }}>
@@ -1199,7 +1366,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula={`WPM = words ÷ (speaking duration ÷ 60); speaking duration excludes ${speechAnalysis.long_pause_threshold_seconds ?? 'long'}s+ silent gaps; rolling windows: ${speechAnalysis.wpm_window_seconds ?? 15}s wide, step ${speechAnalysis.wpm_window_step_seconds ?? 5}s`}
                               limitation="Word boundaries come from the speech model's timestamps; the final partial window divides by the full window length and reads low."
                             >
-                              Words per minute of actual speaking time: the span from first to last word minus every silent gap at or above the long-pause threshold. Silence is not penalised in your pace.
+                              Words per minute of actual speaking time, excluding long silent pauses.
                             </MetricInfoTip>
                           </h4>
                           <strong style={{ fontSize: '1.1rem', color: 'var(--accent)' }}>
@@ -1253,7 +1420,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula={`silent gap between consecutive words ≥ ${speechAnalysis.long_pause_threshold_seconds ?? '?'}s`}
                               limitation="Computed from word timestamps, so leading/trailing silence at the start and end of the recording is not counted as a pause."
                             >
-                              Silence between two transcribed words that meets or exceeds the threshold above. Brief breaths are not flagged.
+                              Silence between consecutive words that meets or exceeds the pause threshold.
                             </MetricInfoTip>
                           </h4>
                           <span className="badge-pill">
@@ -1302,7 +1469,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula="exact repeated words, and 2-4 word phrases re-occurring within a 10s window; overlapping matches deduplicated"
                               limitation="Exact matches only — common expressions and normal grammatical repetition are not flagged."
                             >
-                              Immediate repeats of the same word, or of a short phrase spoken again within ten seconds, using the transcript's exact words and timestamps.
+                              Repeated words or phrases spoken again within a ten-second window.
                             </MetricInfoTip>
                           </h4>
                           <span className="badge-pill">
@@ -1368,10 +1535,10 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             Eye Contact Rate
                             <MetricInfoTip
                               title="Eye contact rate"
-                              formula={`contact frames ÷ frames with a detectable face; head pose measured as deviation from your own session-median pose (yaw ±8°, pitch +10°/-10°)`}
-                              limitation="Frames with no detectable face are excluded from the denominator (recorded as no-detection counts below). Sampling at a few FPS can miss glances shorter than ~0.4s. This is a camera-framing metric, not a measure of attention or engagement."
+                              formula="looking frames ÷ frames with a visible face"
+                              limitation="Frames with no visible face are skipped. Quick glances under ~0.4s can be missed. Measures camera framing, not attention."
                             >
-                              The share of face-classified sampled frames where your head pose stayed within your session's own baseline tolerance — the same baseline cancels camera height/placement bias.
+                              Share of face-visible frames where you looked at the camera.
                             </MetricInfoTip>
                           </h4>
                           <strong style={{ fontSize: '1.1rem', color: '#0369a1' }}>
@@ -1379,17 +1546,21 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                           </strong>
                         </div>
                         <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', margin: 0, flexWrap: 'wrap', gap: 4 }}>
-                          <span>Looking Away Events: <strong>{visualAnalysis.eye_contact?.looking_away_count}</strong></span>
+                          <span>
+                            {(() => {
+                              const awayCount = visualAnalysis.eye_contact?.looking_away_count ?? 0;
+                              const missed = visualAnalysis.eye_contact?.no_detection_frame_count ?? 0;
+                              const cov = visualAnalysis.head_movement?.pose_coverage_pct != null
+                                ? `${visualAnalysis.head_movement.pose_coverage_pct}% face coverage`
+                                : (missed > 0 ? `face missed in ${missed} frame${missed === 1 ? '' : 's'}` : null);
+                              return `${awayCount} looking-away event${awayCount === 1 ? '' : 's'}${cov ? ` — ${cov}` : ''}`;
+                            })()}
+                          </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                             Detection conf: {visualAnalysis.eye_contact?.average_detection_confidence != null
                               ? `${(visualAnalysis.eye_contact.average_detection_confidence * 100).toFixed(0)}%`
-                              : 'N/A'}
+                              : '— (No face-detection confidence recorded)'}
                           </span>
-                        </p>
-                        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-                          Looking-away = continuous away/down ranges ≥ 2.0s. Face missed in{' '}
-                          {visualAnalysis.eye_contact?.no_detection_frame_count ?? 0} sampled frames
-                          {visualAnalysis.eye_contact?.fallback_frame_count ? ` (${visualAnalysis.eye_contact.fallback_frame_count} recovered by crop retry)` : ''} — excluded from the rate.
                         </p>
                         <MetricBar value={visualAnalysis.eye_contact?.eye_contact_percentage} color="#0369a1" />
                       </div>
@@ -1404,7 +1575,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula="good-posture frames ÷ body frames with a detectable pose (trained 4-feature classifier on shoulder/spine geometry; falls back to shoulder-tilt ≥10° / spine-angle ≥15° thresholds if the model is missing)"
                               limitation="Frames without a detectable body pose are excluded, not counted as good. Sampling is at the body frame rate — posture changes between samples are invisible."
                             >
-                              The share of body-analysed frames the posture classifier judged upright. Each frame is classified independently from body landmarks.
+                              Share of body frames classified as upright.
                             </MetricInfoTip>
                           </h4>
                           <strong style={{ fontSize: '1.1rem', color: '#15803d' }}>
@@ -1414,11 +1585,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                           </strong>
                         </div>
                         <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', margin: 0, flexWrap: 'wrap', gap: 4 }}>
-                          <span>Good Posture: <strong>{visualAnalysis.posture?.good_posture_count} / {visualAnalysis.posture?.total_frames_analyzed} frames</strong></span>
+                          <span>
+                            {visualAnalysis.posture?.good_posture_count ?? 0} of {visualAnalysis.posture?.total_frames_analyzed ?? 0} frames upright
+                          </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                             Landmark conf: {visualAnalysis.posture?.average_detection_confidence != null
                               ? `${(visualAnalysis.posture.average_detection_confidence * 100).toFixed(0)}%`
-                              : 'N/A'}
+                              : '— (No landmark confidence recorded)'}
                           </span>
                         </p>
                         {(visualAnalysis.posture?.total_frames_analyzed || 0) === 0 && (
@@ -1439,7 +1612,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula="frames with ≥1 hand detected ÷ body frames analysed; classification: <15% too few, 15-60% average, >60% too many"
                               limitation="A visible hand counts as active — hand visibility, not deliberate gesturing. Frames with no pose/hand detection are excluded."
                             >
-                              The share of analysed frames where at least one hand was detectable, bucketed into a usage class. This measures hand presence in frame, not gesture expressiveness.
+                              Share of frames with at least one hand detected.
                             </MetricInfoTip>
                           </h4>
                           <span className="badge-pill" style={{ textTransform: 'capitalize' }}>
@@ -1447,11 +1620,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                           </span>
                         </div>
                         <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', margin: 0, flexWrap: 'wrap', gap: 4 }}>
-                          <span>Active Hand: <strong>{visualAnalysis.gesture?.active_hand_percentage}%</strong> ({visualAnalysis.gesture?.gesture_frequency_count ?? 0} frames)</span>
+                          <span>
+                            {visualAnalysis.gesture?.gesture_frequency_count ?? 0} active hand frame{(visualAnalysis.gesture?.gesture_frequency_count ?? 0) === 1 ? '' : 's'} ({visualAnalysis.gesture?.active_hand_percentage ?? 0}%)
+                          </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                             Hand det. conf: {visualAnalysis.gesture?.average_detection_confidence != null
                               ? `${(visualAnalysis.gesture.average_detection_confidence * 100).toFixed(0)}%`
-                              : 'N/A'}
+                              : '— (No hand-detection confidence recorded)'}
                           </span>
                         </p>
                         <MetricBar
@@ -1470,7 +1645,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               formula="100 × (1 − rapid samples ÷ landmark samples); a sample is rapid when angular velocity between consecutive landmark samples > 45°/s (single-sample spikes rejected, events merged within 1s)"
                               limitation="Requires ≥8 landmark samples and ≥10% coverage of sampled frames, else shown as unavailable. Stability and rapid-movement counts measure the same series at different granularity — a mostly-steady talk can still contain a few events. This is not a measure of confidence."
                             >
-                              The share of face-landmark samples where your head stayed below the rapid-movement velocity threshold. Higher = steadier head.
+                              Share of landmark samples below the rapid-movement threshold.
                             </MetricInfoTip>
                           </h4>
                           {visualAnalysis.head_movement?.head_movement_score != null ? (

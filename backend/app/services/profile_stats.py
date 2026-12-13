@@ -51,7 +51,7 @@ from app.services.compare_service import (
 FALLBACK_RATIO_LIMIT = 2.0
 
 # A scoreboard profile needs at least this many eligible sessions.
-MIN_SCOREBOARD_SESSIONS = 2
+MIN_SCOREBOARD_SESSIONS = 1
 
 # Key metrics shown as "latest vs previous" chips in the profile summary
 # (metric key on the snapshot, human label for the UI).

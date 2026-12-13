@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Trophy,
@@ -10,22 +10,12 @@ import {
   Activity,
   Layers,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useProfiles } from '../ProfileContext';
 import { apiFetch } from '../api/client';
 
-/**
- * DashboardPage — Speaking Workspace.
- *
- * Reproduces the visual language, layout, hierarchy, and styling of Reference Image 1:
- * - Hero section: "Speaking Workspace" pill, "Your Speaking Workspace" with burgundy highlight,
- *   supporting description, and decorative microphone / soundwave SVG illustration.
- * - Summary metric cards: Total Sessions, Active Profiles, Best Score, Average Score with colored
- *   icon containers and real data computed across profiles.
- * - "Your Profiles" section card: header with profile count and "View Scoreboard" action,
- *   profile card grid with avatars, real metrics, and "Open Profile" button.
- * - Secondary "Analyze a New Video" navigation button.
- */
 
 function ProfileAvatar({ name }) {
   const initial = (name || 'P').charAt(0).toUpperCase();
@@ -73,17 +63,17 @@ function ProfileCard({ profile, summary, onOpenProfile }) {
         ? 'Progress unavailable right now.'
         : (metrics && metrics.length > 0
           ? metrics
-              .filter((m) => m.direction === 'improved' || m.direction === 'regressed')
-              .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-              .slice(0, 1)
-              .map((m) => {
-                if (m.direction === 'improved') {
-                  return `Improving: ${m.label}`;
-                }
-                return `Watch: ${m.label}`;
-              })
-              .pop() ||
-            (sessions > 0 ? 'Consistent practice trajectory' : 'No recorded sessions yet')
+            .filter((m) => m.direction === 'improved' || m.direction === 'regressed')
+            .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+            .slice(0, 1)
+            .map((m) => {
+              if (m.direction === 'improved') {
+                return `Improving: ${m.label}`;
+              }
+              return `Watch: ${m.label}`;
+            })
+            .pop() ||
+          (sessions > 0 ? 'Consistent practice trajectory' : 'No recorded sessions yet')
           : sessions > 0
             ? 'Consistent practice trajectory'
             : 'No recorded sessions yet');
@@ -257,6 +247,8 @@ export function DashboardPage() {
   const { profiles, activeProfile, selectProfile, loadFailed } = useProfiles();
   const navigate = useNavigate();
 
+  const [showAllProfiles, setShowAllProfiles] = useState(false);
+
   // Aggregate stats across profiles
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [aggregates, setAggregates] = useState({
@@ -265,6 +257,24 @@ export function DashboardPage() {
     bestScore: null,
     avgScore: null,
   });
+
+  // Sort profiles alphabetically by name (case-insensitive)
+  const sortedProfiles = useMemo(() => {
+    if (!profiles || !Array.isArray(profiles)) return [];
+    return [...profiles].sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '', undefined, {
+        sensitivity: 'base',
+        numeric: true,
+      })
+    );
+  }, [profiles]);
+
+  // Limit default display to 4 profiles, with toggle to show all
+  const PROFILE_LIMIT = 4;
+  const hasMoreProfiles = sortedProfiles.length > PROFILE_LIMIT;
+  const displayedProfiles = showAllProfiles || !hasMoreProfiles
+    ? sortedProfiles
+    : sortedProfiles.slice(0, PROFILE_LIMIT);
 
   useEffect(() => {
     let cancelled = false;
@@ -602,7 +612,11 @@ export function DashboardPage() {
               Your Profiles
             </h2>
             <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              {profiles ? `${profiles.length} profiles configured with individual score tracking` : 'Loading profiles…'}
+              {profiles
+                ? hasMoreProfiles && !showAllProfiles
+                  ? `Showing 4 of ${sortedProfiles.length} profiles (A–Z)`
+                  : `${sortedProfiles.length} ${sortedProfiles.length === 1 ? 'profile' : 'profiles'} configured with individual score tracking`
+                : 'Loading profiles…'}
             </p>
           </div>
 
@@ -649,21 +663,78 @@ export function DashboardPage() {
           )}
 
           {!loadFailed && profiles && profiles.length > 0 && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                gap: 18,
-              }}
-            >
-              {profiles.map((p) => (
-                <ProfileCardWithSummary
-                  key={p.profile_id}
-                  profile={p}
-                  onOpenProfile={handleOpenProfile}
-                />
-              ))}
-            </div>
+            <>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                  gap: 18,
+                }}
+              >
+                {displayedProfiles.map((p) => (
+                  <ProfileCardWithSummary
+                    key={p.profile_id}
+                    profile={p}
+                    onOpenProfile={handleOpenProfile}
+                  />
+                ))}
+              </div>
+
+              {hasMoreProfiles && (
+                <div
+                  style={{
+                    marginTop: 22,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowAllProfiles((prev) => !prev)}
+                    className="btn-light"
+                    data-testid="toggle-profiles-btn"
+                    aria-expanded={showAllProfiles}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '10px 22px',
+                      fontWeight: 700,
+                      fontSize: '0.875rem',
+                      borderRadius: 'var(--radius-full)',
+                      background: '#ffffff',
+                      border: '1px solid var(--border-subtle)',
+                      boxShadow: 'var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.06))',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      color: 'var(--text-primary)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--accent-border)';
+                      e.currentTarget.style.boxShadow = '0 3px 8px rgba(151, 15, 34, 0.1)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                      e.currentTarget.style.boxShadow = 'var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.06))';
+                    }}
+                  >
+                    {showAllProfiles ? (
+                      <>
+                        <ChevronUp size={16} color="var(--accent)" />
+                        <span>Show Less</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={16} color="var(--accent)" />
+                        <span>Show All Profiles ({sortedProfiles.length})</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

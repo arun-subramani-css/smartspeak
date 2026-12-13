@@ -288,12 +288,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .metric-tip {
-  position: absolute;
-  z-index: 200;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(320px, 80vw);
+  position: fixed;
+  z-index: 9999;
+  max-width: 280px;
+  width: max-content;
+  box-sizing: border-box;
   background: #1c1917;
   color: #fafaf9;
   border-radius: var(--radius-md);

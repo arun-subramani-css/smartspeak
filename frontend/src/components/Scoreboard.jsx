@@ -41,7 +41,7 @@ function ChangeCell({ value }) {
  * head-movement pipeline fix.
  *
  * Only aggregates and profile names — the endpoint exposes no session-level
- * data. Profiles need at least 2 reliably-analyzed sessions to rank;
+ * data. Profiles need at least 1 reliably-analyzed session to rank
  * Unassigned is never listed and deleted profiles disappear.
  */
 export function Scoreboard() {
@@ -94,7 +94,7 @@ export function Scoreboard() {
 
         {board && rows.length === 0 && (
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-            No profile qualifies yet — each profile needs at least {board.min_sessions} sessions with
+            No profile qualifies yet — each profile needs at least {board.min_sessions} session{board.min_sessions === 1 ? '' : 's'} with
             reliable visual analysis. Keep recording and practicing!
           </p>
         )}
@@ -167,7 +167,7 @@ export function Scoreboard() {
 
         {board && rows.length > 0 && (
           <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 12, marginBottom: 0 }}>
-            Profiles need at least {board.min_sessions} reliably-analyzed sessions to rank.
+            Profiles need at least {board.min_sessions} reliably-analyzed session{board.min_sessions === 1 ? '' : 's'} to rank.
             {' '}{board.profiles_below_minimum > 0
               ? `${board.profiles_below_minimum} profile${board.profiles_below_minimum === 1 ? ' is' : 's are'} still below that threshold. `
               : ''}The Unassigned profile is never ranked.

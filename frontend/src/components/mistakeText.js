@@ -3,20 +3,20 @@
  *
  * Reports store machine labels joined into a sentence like
  * "Compound behavioral cue: correlated repetition: i am, looking_down"
- * — unintelligible to users. This rewrites them into coach language
+ * — unintelligible to users. This rewrites them into short, plain English
  * ("Repeated 'i am' while looking down."). Applies at render time, so
  * legacy sessions stored with the old wording display correctly too and
  * the print/PDF layout inherits the same wording.
  */
 
 const VISUAL_LABELS = {
-  looking_away: 'looking away from the camera',
+  looking_away: 'looking away',
   looking_down: 'looking down',
   looking_up: 'looking up',
   poor_posture: 'slouching',
-  excessive_head_movement: 'rapid head movement',
-  head_movement: 'rapid head movement',
-  gesture_flag: 'distracting hand movement',
+  excessive_head_movement: 'moving head a lot',
+  head_movement: 'moving head a lot',
+  gesture_flag: 'distracting hand movements',
 };
 
 /**
@@ -43,7 +43,7 @@ export function parseCompoundEvents(events) {
     const value = colon >= 0 ? label.slice(colon + 1).trim() : '';
 
     if (prefix === 'filler_word') {
-      speech.push(count > 1 ? `used the filler '${value}' ${count} times` : `used the filler '${value}'`);
+      speech.push(count > 1 ? `said '${value}' ${count} times` : `said '${value}' as a filler`);
     } else if (prefix === 'repetition') {
       speech.push(count > 1 ? `repeated '${value}' ×${count}` : `repeated '${value}'`);
     } else if (prefix === 'long_pause') {
