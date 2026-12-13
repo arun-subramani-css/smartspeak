@@ -2,7 +2,7 @@
 Live practice WebSocket: /api/v1/live/ws
 
 Protocol (JSON text messages):
-  client -> {"type": "start"}
+  client -> {"type": "start", "drill"?: {"id": "no_filler"|"pace_ladder"|"eye_hold"|"impromptu", "question"?: str}}
   server -> {"type": "ready"}                 models loaded, start streaming
   client -> {"type": "frame", "t": 1.25, "data": "<base64 jpeg>"}
   client -> {"type": "audio", "t0": 3.0, "data": "<base64 pcm16le, 16 kHz mono>"}
@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from app.services.drills import parse_drill
 from app.services.live_analyzer import LiveSession
 
 logger = logging.getLogger("smartspeak.live")
@@ -94,6 +95,7 @@ async def live_ws(ws: WebSocket):
             if kind == "start":
                 if session is None:
                     session = session_factory()
+                    session.drill = parse_drill(msg.get("drill"))
                     await loop.run_in_executor(frame_pool, session.warm_up)
                     audio_task = asyncio.create_task(audio_worker())
                 await send({"type": "ready"})

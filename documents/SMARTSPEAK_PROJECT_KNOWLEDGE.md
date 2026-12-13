@@ -347,6 +347,14 @@ Standard weights normalized across active components:
 - **Frontend (`LivePractice.jsx`):** Analyze page third mode. MediaRecorder records the full take concurrently; on stop the file goes through the normal upload, so the full report is always produced. Vite proxies `/api` with `ws: true`.
 - **Caveat:** live numbers are an estimate (sparser sampling, chunk boundaries can split words); the full report is authoritative.
 
+## 8e. PRACTICE DRILLS
+
+- **Drills (`services/drills.py`):** `no_filler` (60 s; score = clean seconds before the first filler / 60; pass = no fillers and ≥ 36 words), `pace_ladder` (3 × 30 s at 130 / 145 / 160 WPM, ±12 tolerance, 4 points lost per WPM beyond it; pass = all stages in band), `eye_hold` (45 s; score = 0.6 × eye contact % + 40 × min(1, longest hold / 15 s); pass = ≥ 80% and a ≥ 10 s hold), `impromptu` (30 s prep, 90 s answer; score = live index × min(1, spoken / 60 s); pass = index ≥ 70 and ≥ 60 s spoken). 40 local questions in 8 categories; the client avoids its last 15.
+- **Live wiring:** the WebSocket start message carries `drill`; `LiveSession.snapshot()` adds `drill` progress from the evaluators (pure functions of words, fillers, eye samples and elapsed time).
+- **API (`routers/drills.py`):** `GET /api/v1/drills`, `GET /api/v1/drills/question?exclude=`, `POST /api/v1/drills/results` (flags personal bests; details trimmed), `GET /api/v1/drills/summary?profile_id=&today=` (bests, attempts, passes, daily streak counted back from today or yesterday, recent 10). Stored in `data/drill_results.json`.
+- **Frontend:** `/practice` (nav: Practice) with stats, catalogue and recent results; `DrillRunner` (intro → prep → live with countdown and auto-stop → saved result). Camera/socket/audio plumbing is shared with Live practice via `src/live/useLiveSession.js` and `LiveStage.jsx`.
+- **Robustness:** live chunks pass through `sanitize_chunk_words` (drops punctuation-only tokens, caps repeated words at 2, caps 6 words/s) and the context prompt is dropped after a looping chunk, after a real recording showed Whisper emitting "you." ×116 and "." ×200 in 3 s chunks.
+
 ## 8d. CALIBRATION DATA AND RETRAINING
 
 - **Ratings:** `POST/GET /api/v1/sessions/{id}/ratings` — `felt_tension` and `felt_confidence` (1–5), rater `self` (one per take, replaced on update) or `observer` (any number, optional name). Stored on the session document; they change nothing in the report.
@@ -386,13 +394,13 @@ Standard weights normalized across active components:
 
 ### Backend Tests
 - **Framework:** `pytest` 8.4.2 + `pytest-asyncio` 1.4.0.
-- **Test Count:** 255 tests across 22 test files.
-- **Verified Result (2026-12-13):** **255 passed**, 0 failed.
+- **Test Count:** 273 tests across 23 test files.
+- **Verified Result (2026-12-13):** **273 passed**, 0 failed.
 
 ### Frontend Tests & Build
 - **Framework:** `vitest` 2.1.9 + `@testing-library/react`.
-- **Test Count:** 144 vitest tests across 11 files, plus 20 Playwright end-to-end tests (`npm run test:e2e`, mocked API and live socket, fake camera, installed Chrome, light and dark).
-- **Verified Result (2026-12-13):** **144 passed**; **20/20** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
+- **Test Count:** 149 vitest tests across 12 files, plus 22 Playwright end-to-end tests (`npm run test:e2e`, mocked API and live socket, fake camera, installed Chrome, light and dark).
+- **Verified Result (2026-12-13):** **149 passed**; **22/22** end-to-end passed. `npm audit`: 0 vulnerabilities (Vite 8, Vitest 5, React Router 7, Node 22 in CI).
 - **Linting:** `eslint .` clean.
 - **Production Bundle Build:** `npm run build` succeeds.
 - **CI:** backend pytest; frontend lint, vitest, build and the end-to-end suite.
@@ -415,7 +423,7 @@ Standard weights normalized across active components:
 - **High-Confidence Verified Facts:**
   - Fast, self-contained local JSON document store (`LocalAsyncCollection`).
   - Robust multimodal fusion engine with explainable dynamic score breakdown.
-  - Complete backend test suite: 255/255 tests passing; frontend 144/144 plus 20/20 end-to-end.
+  - Complete backend test suite: 273/273 tests passing; frontend 149/149 plus 22/22 end-to-end.
   - XGBoost delivery confidence model and Random Forest posture classifier with Group-Aware evaluations.
   - Single-use QR phone camera pairing with token scrubbing and LAN auto-discovery.
   - APScheduler media retention with persistent session analytics.

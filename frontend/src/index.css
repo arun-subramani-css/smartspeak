@@ -1652,3 +1652,99 @@ button.timecode:hover {
     border-top: none;
   }
 }
+
+/* ============ Practice drills ============ */
+.drill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 96px auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.drill-row:first-child {
+  border-top: none;
+}
+
+.drill-row-result {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  padding: 12px 24px;
+}
+
+.drill-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.drill-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ladder {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ladder-step {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  font-size: 14px;
+}
+
+.ladder-step.is-current {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.prep-card {
+  padding: 40px 32px;
+  text-align: left;
+  max-width: 760px;
+}
+
+.prep-category {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.prep-question {
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 8px 0 24px;
+  max-width: 32ch;
+}
+
+.prep-timer {
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.drill-result {
+  padding: 24px;
+  max-width: 760px;
+}
+
+@media (max-width: 720px) {
+  .drill-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 16px;
+  }
+  .drill-row .drill-meta {
+    display: none;
+  }
+  .prep-question {
+    font-size: 21px;
+  }
+}

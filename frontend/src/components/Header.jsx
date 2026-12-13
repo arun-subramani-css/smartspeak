@@ -94,6 +94,7 @@ export function Header() {
           {[
             { to: '/dashboard', label: 'Dashboard' },
             { to: '/analyze', label: 'Analyze' },
+            { to: '/practice', label: 'Practice' },
             { to: '/history', label: 'History' },
             { to: '/settings', label: 'Settings' },
           ].map((item) => (

@@ -147,7 +147,7 @@ function json(route, body, status = 200) {
 }
 
 /** Installs the mocked API on a Playwright page. */
-export const labelState = () => ({ ratings: [], posture: [], confidence: [] });
+export const labelState = () => ({ ratings: [], posture: [], confidence: [], drills: [] });
 
 export async function mockApi(page, { activeProfile = 'p-alice', state = labelState() } = {}) {
   if (activeProfile) {
@@ -158,7 +158,7 @@ export async function mockApi(page, { activeProfile = 'p-alice', state = labelSt
     const path = url.pathname;
 
     if (path === '/api/v1/profiles') return json(route, { profiles: [ALICE, BEN], total: 2 });
-    if (path.endsWith('/summary')) {
+    if (path.startsWith('/api/v1/profiles/') && path.endsWith('/summary')) {
       return path.includes('p-alice') ? json(route, summary) : json(route, { ...summary, profile_id: 'p-ben', name: 'Ben', session_count: 0, metrics: [] });
     }
     if (path === '/api/v1/sessions/history') {
@@ -190,6 +190,29 @@ export async function mockApi(page, { activeProfile = 'p-alice', state = labelSt
       return json(route, { ok: true }, 201);
     }
     if (path === '/api/v1/labeling/confidence/next') return json(route, { item: null });
+    if (path === '/api/v1/drills') {
+      return json(route, { drills: [
+        { id: 'no_filler', title: 'No-filler minute', duration: 60, summary: 'Talk for a minute without fillers.', how: 'Pause instead.', pass_rule: 'No fillers for 60 seconds.' },
+        { id: 'pace_ladder', title: 'Pace ladder', duration: 90, summary: 'Hold three speeds.', how: 'Watch the readout.', pass_rule: 'Each stage on target.' },
+        { id: 'eye_hold', title: 'Eye-contact hold', duration: 45, summary: 'Look at the camera.', how: 'Talk to the lens.', pass_rule: '80% and a 10 s hold.' },
+        { id: 'impromptu', title: 'Impromptu answer', duration: 90, prep_seconds: 30, summary: 'Answer a random question.', how: 'One point, one example.', pass_rule: 'Score 70+ over 60 s.' },
+      ] });
+    }
+    if (path === '/api/v1/drills/question') return json(route, { id: 'q31', category: 'Persuade', text: 'Convince us to read your favourite book.' });
+    if (path === '/api/v1/drills/results') {
+      const body = route.request().postDataJSON();
+      state.drills = [...(state.drills || []), body];
+      return json(route, { result: body, personal_best: true, previous_best: null }, 201);
+    }
+    if (path === '/api/v1/drills/summary') {
+      const done = state.drills || [];
+      return json(route, {
+        streak_days: done.length ? 1 : 0, today_count: done.length, total_attempts: done.length,
+        drills: { no_filler: { attempts: 0, passes: 0, best: null }, pace_ladder: { attempts: 0, passes: 0, best: null },
+          eye_hold: { attempts: 0, passes: 0, best: null }, impromptu: { attempts: 0, passes: 0, best: null } },
+        recent: done.map((d, i) => ({ result_id: `r${i}`, drill_id: d.drill_id, score: d.score, passed: d.passed, local_date: d.local_date, question: d.question })),
+      });
+    }
     if (path === '/api/v1/scoreboard') {
       return json(route, {
         rows: [{ profile_id: 'p-alice', name: 'Alice', rank: 1, sessions_counted: 3, latest: 81.4, best: 81.4, last3_average: 71.8, change_vs_previous: 8.5, sessions_excluded: 0, pre_fix_sessions: 0 }],

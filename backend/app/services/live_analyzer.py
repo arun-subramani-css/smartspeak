@@ -53,6 +53,9 @@ def whisper_transcriber(audio: np.ndarray, prompt: str) -> List[Tuple[str, float
         audio,
         language="en",
         beam_size=1,
+        # Single greedy pass: temperature fallback re-decodes looping chunks
+        # several times (10-17 s per 3 s chunk), far over the live budget.
+        # Loops are cleaned up by sanitize_chunk_words instead.
         temperature=0.0,
         condition_on_previous_text=False,
         word_timestamps=True,
@@ -67,6 +70,28 @@ def whisper_transcriber(audio: np.ndarray, prompt: str) -> List[Tuple[str, float
             if text:
                 out.append((text, float(w.start), float(w.end), getattr(w, "probability", None)))
     return out
+
+
+MAX_WORDS_PER_SECOND = 6.0   # faster than any real speaker
+MAX_SAME_WORD_RUN = 2         # keeps genuine stutters ("I I"), drops loops
+
+
+def sanitize_chunk_words(found, chunk_seconds: float):
+    """Guards against Whisper hallucination loops on short chunks: collapse
+    runs of one repeated word to MAX_SAME_WORD_RUN and cap the chunk at a
+    humanly possible word rate."""
+    out = []
+    prev, run = None, 0
+    for item in found:
+        key = "".join(ch for ch in str(item[0]).lower() if ch.isalnum())
+        if not key:  # punctuation-only tokens ("." "-") are not words
+            continue
+        run = run + 1 if key == prev else 1
+        prev = key
+        if run <= MAX_SAME_WORD_RUN:
+            out.append(item)
+    cap = max(1, int(MAX_WORDS_PER_SECOND * chunk_seconds))
+    return out[:cap]
 
 
 def _merge_ranges(samples: Sequence[Tuple[float, str]], target: Callable[[str], bool],
@@ -115,6 +140,9 @@ class LiveSession:
         self.hand_frames = 0
         self.words: List[WordTimestamp] = []
         self.elapsed = 0.0
+        # Practice drill in progress ({"id": ..., "question"?: ...}) or None.
+        self.drill: Optional[Dict[str, Any]] = None
+        self._last_chunk_looped = False
 
     # ------------------------------------------------------------------ models
     def _ensure_models(self):
@@ -231,13 +259,20 @@ class LiveSession:
         if audio.size < AUDIO_SAMPLE_RATE * 0.3:
             return
         with self._lock:
-            tail = " ".join(w.word for w in self.words[-24:])
+            # Recent words give the decoder context, unless the previous
+            # chunk looped: feeding garbage back in makes the loop persist.
+            tail = "" if self._last_chunk_looped else " ".join(w.word for w in self.words[-12:])
         prompt = f"{FILLER_PROMPT} {tail}".strip()
         try:
             found = self.transcriber(audio, prompt)
         except Exception as exc:
             logger.warning(f"Live transcription failed for chunk at {t0:.1f}s: {exc}")
             return
+        raw_count = len(found)
+        found = sanitize_chunk_words(found, audio.size / AUDIO_SAMPLE_RATE)
+        self._last_chunk_looped = raw_count - len(found) > 3
+        if len(found) < raw_count:
+            logger.info(f"Live chunk at {t0:.1f}s: dropped {raw_count - len(found)} looped/implausible words.")
         new_words = [
             WordTimestamp(word=text, start=round(t0 + s, 2), end=round(t0 + e, 2),
                           probability=float(p) if p is not None else None)
@@ -381,7 +416,22 @@ class LiveSession:
                 "head_stability": visual["head_movement"].get("head_movement_score"),
             })
 
+        drill = None
+        if self.drill:
+            from app.services.drills import evaluate
+            drill = evaluate(
+                self.drill,
+                words=speech["words"] if speech else [],
+                fillers=speech["filler_words"] if speech else [],
+                eye_records=self._eye_records(poses),
+                elapsed=elapsed,
+                frame_step=self.frame_step,
+                index=scores["smartspeak_index"] if scores else None,
+                metrics=metrics,
+            )
+
         return {
+            "drill": drill,
             "elapsed": elapsed,
             "smartspeak_index": scores["smartspeak_index"] if scores else None,
             "grade": scores["grade"] if scores else None,

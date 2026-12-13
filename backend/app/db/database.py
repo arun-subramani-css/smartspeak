@@ -272,6 +272,7 @@ class Database:
         "sessions": "session_id",
         "profiles": "profile_id",
         "labels": "label_id",
+        "drill_results": "result_id",
     }
 
     @classmethod

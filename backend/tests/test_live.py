@@ -147,3 +147,38 @@ def test_websocket_protocol_start_stream_stop(client):
     assert [w["word"] for w in final["transcript_tail"]] == ["Hello", "um", "everyone"]
     assert final["metrics"]["fillers"] >= 1
     assert final["smartspeak_index"] is not None
+
+
+def test_hallucination_loops_are_collapsed_and_rates_capped():
+    from app.services.live_analyzer import sanitize_chunk_words
+    loop = [("you.", 0.1 * i, 0.1 * i + 0.05, 0.4) for i in range(120)]
+    assert len(sanitize_chunk_words(loop, 3.0)) == 2
+    stutter = [("I", 0.1, 0.2, 0.9), ("I", 0.3, 0.4, 0.9), ("think", 0.5, 0.8, 0.9)]
+    assert [w[0] for w in sanitize_chunk_words(stutter, 3.0)] == ["I", "I", "think"]
+    fast = [(f"w{i}", 0.01 * i, 0.01 * i + 0.01, 0.9) for i in range(40)]
+    assert len(sanitize_chunk_words(fast, 3.0)) == 18
+    dots = [(".", 0.01 * i, 0.01 * i + 0.01, 0.2) for i in range(200)] + [("then", 2.0, 2.3, 0.9)]
+    assert [w[0] for w in sanitize_chunk_words(dots, 3.0)] == ["then"]
+
+
+def test_a_looping_chunk_does_not_inflate_the_word_count():
+    looping = [("you.", 0.02 * i, 0.02 * i + 0.01, 0.3) for i in range(116)]
+    s = LiveSession(transcriber=fake_transcriber([[("Hello", 0.1, 0.4, 0.9)], looping]))
+    s.process_audio(silence(3), 0.0)
+    s.process_audio(silence(3), 3.0)
+    assert [w.word for w in s.words] == ["Hello", "you.", "you."]
+
+
+def test_context_prompt_is_dropped_after_a_looping_chunk():
+    prompts = []
+    chunks = [[("Hello", 0.1, 0.4, 0.9)], [("you.", 0.02 * i, 0.02 * i + 0.01, 0.3) for i in range(50)], [("ok", 0.1, 0.3, 0.9)], []]
+
+    def transcriber(_audio, prompt):
+        prompts.append(prompt)
+        return chunks.pop(0)
+    s = LiveSession(transcriber=transcriber)
+    for i in range(4):
+        s.process_audio(silence(3), 3.0 * i)
+    assert "Hello" in prompts[1]          # normal: context carried
+    assert "you." not in prompts[2]       # after the loop: context reset
+    assert "ok" in prompts[3]             # and restored once clean

@@ -33,7 +33,8 @@ Fusion engine ──► SmartSpeak Index (0–100), grade, explainable score bre
 WebSocket (`/api/v1/live/ws`) to the same local models: MediaPipe head pose, posture and hands
 per frame, faster-whisper per chunk, then the offline filler / pace / pause / repetition
 detectors and the same scoring formula. On a laptop CPU a frame takes ~55 ms and a 3 s chunk
-~0.9 s, so updates arrive every second or two. Nothing leaves the machine.
+~0.9 s, so updates arrive every second or two. Whisper's occasional repetition loops on short
+chunks are collapsed before they reach the counts. Nothing leaves the machine.
 
 Processing runs in background threads with live per-stage progress; the UI polls and shows
 progress bars per stage. Everything is stored locally (JSON document store) with a 30-day
@@ -59,6 +60,10 @@ retention scheduler.
 - **Live practice** — the score, pace, fillers, eye contact, posture and head stability update
   while you speak, with on-screen nudges ("Look back at the camera", "Slow down a little") and
   the latest notes. Stop, and the take is analyzed in full like any upload.
+- **Practice drills** — short single-skill exercises scored live: a no-filler minute, a pace
+  ladder (hold 130, 145 and 160 WPM for 30 s each), an eye-contact hold, and impromptu answers
+  to a random question with 30 s to prepare. Personal bests, a daily streak and recent results
+  per profile; an impromptu answer can be sent for the full report.
 - **Practice in the browser or on your phone** — record with the webcam, or pair a phone by QR.
 - **Delivery over time** — energy curve against the ideal peak, rhythm variety and momentum
   recovery after pauses. Informational, not part of the index.
@@ -171,10 +176,10 @@ See `backend/.env.example` and `frontend/.env.example` for the full list.
 ## Testing & quality
 
 ```bash
-cd backend  && python -m pytest tests/ -q   # 255 tests — pipeline, fusion, scoring, vocal tension, live, labels, profiles, pairing
+cd backend  && python -m pytest tests/ -q   # 273 tests — pipeline, fusion, scoring, vocal tension, live, drills, labels, profiles, pairing
 cd frontend && npm run lint                 # ESLint 9 (React hooks + strict rules)
-cd frontend && npm test                     # 144 tests — components, routing, report, profiles, theme, live, labeling (vitest)
-cd frontend && npm run test:e2e             # 20 tests — real browser, mocked API and live socket, light and dark (Playwright + installed Chrome)
+cd frontend && npm test                     # 149 tests — components, routing, report, profiles, theme, live, labeling, drills (vitest)
+cd frontend && npm run test:e2e             # 22 tests — real browser, mocked API and live socket, drills, light and dark (Playwright + installed Chrome)
 ```
 
 The end-to-end suite runs the built app in Chrome against a mocked API, so it needs no backend,

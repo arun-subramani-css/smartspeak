@@ -13,6 +13,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { ScoreboardPage } from './pages/ScoreboardPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LabelPage } from './pages/LabelPage';
+import { PracticePage } from './pages/PracticePage';
 
 /**
  * App — router shell.
@@ -90,6 +91,7 @@ function AppInner() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/label" element={<LabelPage />} />
+            <Route path="/practice" element={<PracticePage />} />
             {/* Unknown paths land on the dashboard rather than a blank page. */}
             <Route path="*" element={<NotFound />} />
           </Routes>

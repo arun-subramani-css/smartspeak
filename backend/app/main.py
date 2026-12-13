@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.db.database import Database
 from app.middleware import RateLimiterMiddleware, SecurityHeadersMiddleware
-from app.routers import fusion, labels, live, pairing, profiles, scoreboard, sessions, speech_analysis, upload, visual_analysis
+from app.routers import drills, fusion, labels, live, pairing, profiles, scoreboard, sessions, speech_analysis, upload, visual_analysis
 from app.services.retention import start_retention_scheduler, stop_retention_scheduler
 
 # Configure logging
@@ -151,6 +151,8 @@ app.include_router(fusion.router)
 app.include_router(live.router)
 # Take ratings and model-calibration labels.
 app.include_router(labels.router)
+# Practice drills: catalogue, impromptu questions, results, progress.
+app.include_router(drills.router)
 
 # Media streaming (session video with HTTP range support)
 from app.routers import media as media_router  # noqa: E402
