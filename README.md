@@ -58,6 +58,16 @@ retention scheduler.
 
 ## Running
 
+One command, once dependencies are installed (`pip install -r backend/requirements.txt`,
+`npm install` in `frontend/`):
+
+```powershell
+.\start.ps1        # Windows: backend and frontend in two windows, opens the app
+./start.sh         # macOS / Linux: both in one terminal, Ctrl+C stops them
+```
+
+Or start each side yourself:
+
 ```bash
 # Backend (FastAPI) — http://localhost:8000  (Swagger at /docs)
 cd backend
@@ -102,6 +112,17 @@ cd frontend && npm run dev        # vite --host, listens on 0.0.0.0:5173
 Pairing codes are single-use, expire after 10 minutes, and never leave the local network — the
 phone uploads straight to the laptop through the Vite proxy. Override the QR base URL with
 `LAN_BASE_URL` in `backend/.env` when auto-detection picks the wrong interface (e.g. VPN).
+
+### Sessions analyzed before vocal tension existed
+
+```bash
+cd backend
+python scripts/backfill_vocal_stress.py --dry-run   # what would change
+python scripts/backfill_vocal_stress.py             # stop the backend first; backs up sessions.json
+```
+
+It adds the vocal tension reading to older sessions whose video is still on disk, without
+changing their scores.
 
 ## Configuration (`backend/.env`)
 

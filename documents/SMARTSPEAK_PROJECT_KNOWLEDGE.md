@@ -390,8 +390,8 @@ Standard weights normalized across active components:
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **DEF-01** | Missing "Analyze a New Video" button on Dashboard | — | `DashboardPage.jsx` | **Resolved** (`daee828`): restored as the page's primary action. | — |
 | **DEF-02** | Delivery dynamics not rendered | — | `frontend/` | **Resolved**: shown in the report as "Delivery over time" (informational, not in the index). | — |
-| **DEF-03** | LanguageTool documented in early specs but absent | Info | `backend/` | Early architectural aspiration. T5 rewrite engine is the implemented replacement. | Mark LanguageTool as planned/deprecated in favor of T5. |
-| **DEF-04** | Stress estimation deferred | Info | `backend/` | Deferred to Phase 2 roadmap. | Document as deferred roadmap item. |
+| **DEF-03** | LanguageTool documented in early specs but absent | — | `backend/` | **Superseded**: the T5 rewrite engine is the implemented replacement; LanguageTool is not planned. | — |
+| **DEF-04** | Stress estimation deferred | — | `backend/` | **Resolved**: implemented as the vocal tension indicator (section 8a); older sessions backfilled with `scripts/backfill_vocal_stress.py`. | — |
 
 ---
 
