@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Activity } from 'lucide-react';
 
 /**
  * TimelineChart — unified session timeline rendered as pure SVG (no chart deps).
@@ -15,24 +14,31 @@ import { Activity } from 'lucide-react';
  *  - Compound mistakes from the fusion report (dark red diamonds)
  */
 
-const W = 1000; // viewBox width
-const CURVE_H = 96; // WPM plot height
-const LANE_H = 14; // each band lane height
-const LANE_GAP = 6;
-const PAD_L = 44;
-const PAD_R = 12;
+// Geometry is sized for the report's main column (~670px), so 1 viewBox
+// unit is close to 1 CSS pixel and labels stay readable.
+const W = 720; // viewBox width
+const CURVE_H = 112; // WPM plot height
+const LANE_H = 12; // each band lane height
+const LANE_GAP = 8;
+const PAD_L = 92;
+const PAD_R = 8;
 const TOP_PAD = 8;
+const FONT = 'IBM Plex Sans, system-ui, sans-serif';
+const MONO = 'IBM Plex Mono, ui-monospace, monospace';
 
+// One lead series (flagged moments, in the accent); every other color names
+// a kind of event so the lanes can be told apart at a glance.
 const LAYERS = [
-  { key: 'wpm', label: 'WPM Pacing', color: '#1d4ed8' },
-  { key: 'pauses', label: 'Long Pauses', color: '#2563eb' },
-  { key: 'eye', label: 'Looking Away', color: '#d97706' },
-  { key: 'posture', label: 'Poor Posture', color: '#ea580c' },
-  { key: 'head', label: 'Head Jerks', color: '#dc2626' },
-  { key: 'gesture', label: 'Gestures', color: '#059669' },
-  { key: 'fillers', label: 'Fillers / Reps', color: '#b45309' },
-  { key: 'mistakes', label: 'Mistakes', color: '#991b1b' },
+  { key: 'wpm', label: 'WPM Pacing', color: '#4a4f57' },
+  { key: 'pauses', label: 'Long Pauses', color: '#3f5f8a' },
+  { key: 'eye', label: 'Looking Away', color: '#9a5a06' },
+  { key: 'posture', label: 'Poor Posture', color: '#c08a3e' },
+  { key: 'head', label: 'Head Jerks', color: '#b3261e' },
+  { key: 'gesture', label: 'Gestures', color: '#1d7348' },
+  { key: 'fillers', label: 'Fillers / Reps', color: '#9a5a06' },
+  { key: 'mistakes', label: 'Mistakes', color: '#970f22' },
 ];
+const COLOR = Object.fromEntries(LAYERS.map((l) => [l.key, l.color]));
 
 const fmt = (s) => {
   const m = Math.floor(s / 60);
@@ -140,13 +146,13 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
       borderRadius: 'var(--radius-lg)',
       padding: '20px',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
-        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-          <Activity size={18} color="var(--accent)" />
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+        <h2 className="section-title" style={{ fontSize: 15, margin: 0 }}>
           <span>Session Timeline</span>
-        </h4>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {fmt(duration)} · hover any marker for details · click legend to filter
+        </h2>
+        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+          <span className="num" style={{ fontFamily: 'var(--font-mono)' }}>{fmt(duration)}</span>
+          {canSeek ? ' — click any mark to watch that moment' : ' — hover a mark for details'}
         </span>
       </div>
 
@@ -154,10 +160,10 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
         {/* Ideal WPM band */}
         {isVisible('wpm') && (
           <g>
-            <rect x={PAD_L} y={idealTop} width={innerW} height={Math.max(2, idealBottom - idealTop)} fill="#10b981" opacity="0.08" />
-            <line x1={PAD_L} y1={idealTop} x2={W - PAD_R} y2={idealTop} stroke="#10b981" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
-            <line x1={PAD_L} y1={idealBottom} x2={W - PAD_R} y2={idealBottom} stroke="#10b981" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
-            <text x={PAD_L - 6} y={(idealTop + idealBottom) / 2 + 3} textAnchor="end" fontSize="9" fill="#059669" fontWeight="600">ideal</text>
+            <rect x={PAD_L} y={idealTop} width={innerW} height={Math.max(2, idealBottom - idealTop)} fill="#1d7348" opacity="0.08" />
+            <line x1={PAD_L} y1={idealTop} x2={W - PAD_R} y2={idealTop} stroke="#1d7348" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
+            <line x1={PAD_L} y1={idealBottom} x2={W - PAD_R} y2={idealBottom} stroke="#1d7348" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
+            <text x={PAD_L - 8} y={(idealTop + idealBottom) / 2 + 4} textAnchor="end" fontSize="11" fontFamily={FONT} fill="#1d7348">110–160 WPM</text>
           </g>
         )}
 
@@ -166,11 +172,11 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           <g>
             <polygon
               points={`${PAD_L},${TOP_PAD + CURVE_H} ${wpmPoints.join(' ')} ${W - PAD_R},${TOP_PAD + CURVE_H}`}
-              fill="#1d4ed8" opacity="0.07"
+              fill={COLOR.wpm} opacity="0.06"
             />
-            <polyline points={wpmPoints.join(' ')} fill="none" stroke="#1d4ed8" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={wpmPoints.join(' ')} fill="none" stroke={COLOR.wpm} strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
             {windowed.map((w, i) => (
-              <circle key={i} cx={x((Number(w.window_start) + Number(w.window_end)) / 2)} cy={yWpm(w.wpm)} r="3.2" fill="#1d4ed8">
+              <circle key={i} cx={x((Number(w.window_start) + Number(w.window_end)) / 2)} cy={yWpm(w.wpm)} r="3" fill={COLOR.wpm}>
                 <title>{`WPM ${w.wpm} (${fmt(Number(w.window_start))}–${fmt(Number(w.window_end))})`}</title>
               </circle>
             ))}
@@ -182,7 +188,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           <line
             key={i}
             x1={x(t)} y1={TOP_PAD} x2={x(t)} y2={TOP_PAD + CURVE_H}
-            stroke="#dc2626" strokeWidth="1.4" opacity="0.55"
+            stroke={COLOR.head} strokeWidth="1.25" opacity="0.5"
             onClick={canSeek ? () => onSeek(Number(t)) : undefined}
             style={canSeek ? { cursor: 'pointer' } : undefined}
           >
@@ -196,7 +202,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + 10;
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
-              fill="#f59e0b" stroke="#92400e" strokeWidth="0.8"
+              fill={COLOR.fillers} stroke="#ffffff" strokeWidth="1"
               onClick={canSeek ? () => onSeek(Number(f.timestamp)) : undefined}
               style={canSeek ? { cursor: 'pointer' } : undefined}>
               <title>{canSeek ? `Filler "${f.word}" @ ${fmt(Number(f.timestamp))} — click to watch` : `Filler "${f.word}" @ ${fmt(Number(f.timestamp))}`}</title>
@@ -208,7 +214,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + 22;
           return (
             <polygon key={i} points={`${cx},${py - 5} ${cx + 4.4},${py} ${cx},${py + 5} ${cx - 4.4},${py}`}
-              fill="var(--secondary-accent)" stroke="var(--secondary-accent-border, #1e3a8a)" strokeWidth="0.8"
+              fill={COLOR.pauses} stroke="#ffffff" strokeWidth="1"
               onClick={canSeek ? () => onSeek(Number(r.timestamp)) : undefined}
               style={canSeek ? { cursor: 'pointer' } : undefined}>
               <title>{canSeek ? `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))} — click to watch` : `Repetition "${r.phrase}" ×${r.count} @ ${fmt(Number(r.timestamp))}`}</title>
@@ -222,7 +228,7 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const py = TOP_PAD + CURVE_H + 6;
           return (
             <polygon key={i} points={`${cx},${py - 5.5} ${cx + 5},${py} ${cx},${py + 5.5} ${cx - 5},${py}`}
-              fill={m.severity === 'high' ? '#dc2626' : '#991b1b'} opacity="0.92"
+              fill={COLOR.mistakes} stroke="#ffffff" strokeWidth="1"
               onClick={canSeek ? () => onSeek(Number(m.timestamp)) : undefined}
               style={canSeek ? { cursor: 'pointer' } : undefined}>
               <title>{canSeek ? `${m.description} @ ${fmt(Number(m.timestamp))} — click to watch` : `${m.description} @ ${fmt(Number(m.timestamp))}`}</title>
@@ -235,24 +241,24 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
           const y = laneY[lane.key];
           if (!isVisible(lane.key)) return null;
           let ranges = [];
-          let fill = '#2563eb';
+          let fill = COLOR.pauses;
           let label = '';
-          if (lane.key === 'pauses') { ranges = pauses; fill = '#2563eb'; label = 'Pauses'; }
-          if (lane.key === 'eye') { ranges = eyeRanges; fill = '#d97706'; label = 'Looking away'; }
-          if (lane.key === 'posture') { ranges = postureRanges; fill = '#ea580c'; label = 'Poor posture'; }
-          if (lane.key === 'gesture') { ranges = gestureRanges; fill = '#059669'; label = 'Gesturing'; }
+          if (lane.key === 'pauses') { ranges = pauses; fill = COLOR.pauses; label = 'Pauses'; }
+          if (lane.key === 'eye') { ranges = eyeRanges; fill = COLOR.eye; label = 'Looking away'; }
+          if (lane.key === 'posture') { ranges = postureRanges; fill = COLOR.posture; label = 'Poor posture'; }
+          if (lane.key === 'gesture') { ranges = gestureRanges; fill = COLOR.gesture; label = 'Gesturing'; }
           return (
             <g key={lane.key}>
-              <text x={PAD_L - 8} y={y + LANE_H - 3} textAnchor="end" fontSize="9.5" fill="var(--text-muted, #64748b)" fontWeight="600">{label}</text>
-              <line x1={PAD_L} y1={y + LANE_H / 2} x2={W - PAD_R} y2={y + LANE_H / 2} stroke="#e2e8f0" strokeWidth="1" />
+              <text x={PAD_L - 8} y={y + LANE_H - 2} textAnchor="end" fontSize="11" fontFamily={FONT} fill="#6f7680">{label}</text>
+              <line x1={PAD_L} y1={y + LANE_H / 2} x2={W - PAD_R} y2={y + LANE_H / 2} stroke="#e3e6ea" strokeWidth="1" />
               {ranges.map((r, i) => {
                 const rx = x(r.start_time);
                 const rw = Math.max(2.5, x(r.end_time) - rx);
                 return (
                   <rect
                     key={i}
-                    x={rx} y={y} width={rw} height={LANE_H} rx="3"
-                    fill={fill} opacity="0.75"
+                    x={rx} y={y} width={rw} height={LANE_H} rx="2"
+                    fill={fill} opacity="0.85"
                     onClick={canSeek ? () => onSeek(Number(r.start_time)) : undefined}
                     style={canSeek ? { cursor: 'pointer' } : undefined}
                   >
@@ -268,17 +274,17 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
         })}
 
         {/* Time axis */}
-        <line x1={PAD_L} y1={totalH - 14} x2={W - PAD_R} y2={totalH - 14} stroke="#cbd5e1" strokeWidth="1" />
+        <line x1={PAD_L} y1={totalH - 14} x2={W - PAD_R} y2={totalH - 14} stroke="#cfd4da" strokeWidth="1" />
         {timeTicks.map((t) => (
           <g key={t}>
-            <line x1={x(t)} y1={totalH - 14} x2={x(t)} y2={totalH - 10} stroke="#cbd5e1" strokeWidth="1" />
-            <text x={x(t)} y={totalH - 1} textAnchor="middle" fontSize="9.5" fill="#64748b">{fmt(t)}</text>
+            <line x1={x(t)} y1={totalH - 14} x2={x(t)} y2={totalH - 10} stroke="#cfd4da" strokeWidth="1" />
+            <text x={x(t)} y={totalH - 1} textAnchor="middle" fontSize="11" fontFamily={MONO} fill="#6f7680">{fmt(t)}</text>
           </g>
         ))}
       </svg>
 
       {/* Legend */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 16 }}>
         {LAYERS.map((l) => {
           const off = hidden.has(l.key);
           return (
@@ -286,17 +292,18 @@ export function TimelineChart({ speechAnalysis, visualAnalysis, fusionReport, on
               key={l.key}
               type="button"
               onClick={() => toggle(l.key)}
+              aria-pressed={!off}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '3px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 600,
-                cursor: 'pointer', transition: 'opacity .15s ease',
-                border: `1px solid ${off ? '#e2e8f0' : l.color + '55'}`,
-                background: off ? '#f8fafc' : l.color + '14',
-                color: off ? '#94a3b8' : l.color,
+                height: 28, padding: '0 8px', borderRadius: 6, fontSize: 13, fontWeight: 400,
+                cursor: 'pointer', transition: 'background-color 120ms ease, color 120ms ease',
+                border: '1px solid transparent',
+                background: 'transparent',
+                color: off ? '#6f7680' : '#4a4f57',
                 textDecoration: off ? 'line-through' : 'none',
               }}
             >
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: off ? '#cbd5e1' : l.color }} />
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: off ? '#cfd4da' : l.color }} />
               {l.label}
             </button>
           );

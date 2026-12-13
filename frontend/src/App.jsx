@@ -76,7 +76,7 @@ function AppInner() {
       <a href="#main-content" className="skip-link">Skip to content</a>
       <Header />
 
-      <main id="main-content" className="max-w-container" style={{ flex: 1, padding: '48px 24px 64px', width: '100%' }}>
+      <main id="main-content" className="app-shell" style={{ flex: 1, width: '100%', paddingBottom: 32 }}>
         <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -94,25 +94,9 @@ function AppInner() {
         </ErrorBoundary>
       </main>
 
-      {/* Footer */}
-      <footer className="app-footer" style={{
-        background: '#ffffff',
-        borderTop: '1px solid var(--border-subtle)',
-        padding: '24px 0',
-        color: 'var(--text-muted)',
-        fontSize: '0.8125rem'
-      }}>
-        <div className="max-w-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <span>© 2026 SmartSpeak Platform</span>
-            <a href="#" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Terms</a>
-            <a href="#" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Privacy</a>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--green)' }}></span>
-            <span>System Status: Operational</span>
-          </div>
+      <footer className="app-footer no-print">
+        <div className="app-shell">
+          SmartSpeak analyzes recordings on this computer. Nothing is sent to a cloud service.
         </div>
       </footer>
     </div>
@@ -122,11 +106,11 @@ function AppInner() {
 function NotFound() {
   const navigate = useNavigate();
   return (
-    <div style={{ textAlign: 'center', padding: '56px 0' }}>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
+    <div style={{ padding: '64px 0' }}>
+      <h1 className="page-title" style={{ marginBottom: 8 }}>
         Page not found
       </h1>
-      <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '18px' }}>
+      <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 20 }}>
         That URL doesn't match any SmartSpeak view.
       </p>
       <button type="button" className="btn-primary" onClick={() => navigate('/dashboard')}>

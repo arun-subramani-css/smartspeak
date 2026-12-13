@@ -13,9 +13,9 @@ import { MetricInfoTip } from './MetricInfoTip';
  */
 
 const LEVEL_STYLE = {
-  calm: { label: 'Calm', color: '#15803d', tint: '#f0fdf4', border: '#bbf7d0' },
-  moderate: { label: 'Some tension', color: '#b45309', tint: '#fffbeb', border: '#fde68a' },
-  elevated: { label: 'Tense', color: '#b91c1c', tint: '#fef2f2', border: '#fecaca' },
+  calm: { label: 'Calm', color: '#1d7348', tint: '#edf5f0', border: '#c9e2d4' },
+  moderate: { label: 'Some tension', color: '#9a5a06', tint: '#faf3e6', border: '#ead7b2' },
+  elevated: { label: 'Tense', color: '#b3261e', tint: '#fbefee', border: '#efcfcb' },
 };
 
 const CUES = {
@@ -69,7 +69,7 @@ function CueRow({ c }) {
         {fmt(c.value, meta.unit)}
       </span>
       <span aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
-        <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: frac > 0.66 ? '#dc2626' : frac > 0.33 ? '#f59e0b' : '#22c55e' }} />
+        <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: frac > 0.66 ? '#b3261e' : frac > 0.33 ? '#9a5a06' : '#1d7348' }} />
       </span>
       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
         {missing ? 'n/a' : `${c.points} / ${c.max_points}`}
@@ -97,7 +97,7 @@ export function VocalTensionCard({ stress }) {
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
-          <h3 id="vocal-tension-heading" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <h3 id="vocal-tension-heading" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
             <Mic size={16} color="var(--accent)" />
             Vocal Tension
             <MetricInfoTip
@@ -113,11 +113,11 @@ export function VocalTensionCard({ stress }) {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <strong style={{ fontSize: '1.6rem', fontWeight: 800, color: level.color, fontVariantNumeric: 'tabular-nums' }}>
+          <strong style={{ fontSize: '1.6rem', fontWeight: 600, color: level.color, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(stress.vocal_tension_score)}
             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>/100</span>
           </strong>
-          <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.75rem', fontWeight: 700, color: level.color, background: level.tint, border: `1px solid ${level.border}` }}>
+          <span style={{ padding: '4px 10px', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600, color: level.color, background: level.tint, border: `1px solid ${level.border}` }}>
             {level.label}
           </span>
         </div>
@@ -131,7 +131,7 @@ export function VocalTensionCard({ stress }) {
         <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Body language that often comes with nerves:</span>
           {visualCues.map((v) => (
-            <span key={v.cue} style={{ fontSize: '0.75rem', padding: '3px 9px', borderRadius: 999, background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
+            <span key={v.cue} style={{ fontSize: '0.75rem', padding: '3px 9px', borderRadius: 6, background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
               {v.label}
             </span>
           ))}
@@ -142,7 +142,7 @@ export function VocalTensionCard({ stress }) {
         type="button"
         onClick={() => setShowMath((s) => !s)}
         aria-expanded={showMath}
-        style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'var(--accent)', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+        style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'var(--accent)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
       >
         {showMath ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         How is this calculated?

@@ -3,9 +3,9 @@ import { LineChart, TrendingUp } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
 const METRICS = [
-  { key: 'smartspeak_index', label: 'SmartSpeak Score', color: '#1d4ed8' },
-  { key: 'eye_contact_rate', label: 'Eye Contact', color: '#0369a1' },
-  { key: 'posture_score', label: 'Posture', color: '#10b981' },
+  { key: 'smartspeak_index', label: 'SmartSpeak Score', color: '#3f5f8a' },
+  { key: 'eye_contact_rate', label: 'Eye Contact', color: '#3f5f8a' },
+  { key: 'posture_score', label: 'Posture', color: '#1d7348' },
 ];
 
 const GOAL_LABELS = {
@@ -81,7 +81,7 @@ export function ScoreTrendChart({ profileId }) {
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <TrendingUp size={18} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Progress Over Time</h3>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: 0 }}>Progress Over Time</h3>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             last {sessions.length} sessions, oldest → newest
           </span>
@@ -100,12 +100,12 @@ export function ScoreTrendChart({ profileId }) {
                   border: `1px solid ${off ? 'var(--border-subtle)' : `${m.color}55`}`,
                   background: off ? '#ffffff' : `${m.color}14`,
                   color: off ? 'var(--text-muted)' : m.color,
-                  borderRadius: 999, padding: '3px 12px',
-                  fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  borderRadius: 6, padding: '3px 12px',
+                  fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer',
+                  transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                 }}
               >
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: off ? '#cbd5e1' : m.color }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: off ? '#cfd4da' : m.color }} />
                 {m.label}
               </button>
             );
@@ -121,8 +121,8 @@ export function ScoreTrendChart({ profileId }) {
             {[0, 25, 50, 75, 100].map((g) => (
               <g key={g}>
                 <line x1={series.x(0) - 20} x2={series.w - 8} y1={series.y(g)} y2={series.y(g)}
-                  stroke="#e2e8f0" strokeWidth="1" strokeDasharray={g === 0 ? undefined : '3 5'} />
-                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="9" fill="#94a3b8">{g}</text>
+                  stroke="#e3e6ea" strokeWidth="1" strokeDasharray={g === 0 ? undefined : '3 5'} />
+                <text x={series.x(0) - 26} y={series.y(g) + 4} textAnchor="end" fontSize="9" fill="#6f7680">{g}</text>
               </g>
             ))}
 
@@ -146,7 +146,7 @@ export function ScoreTrendChart({ profileId }) {
 
             {/* x labels */}
             {series.dates.map((d, i) => (
-              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="9" fill="#94a3b8">
+              <text key={i} x={series.x(i)} y={series.h - 6} textAnchor="middle" fontSize="9" fill="#6f7680">
                 {series.dates.length > 8 && i % 2 === 1 ? '' : d}
               </text>
             ))}
@@ -158,7 +158,7 @@ export function ScoreTrendChart({ profileId }) {
               const y = series.y(s.smartspeak_index ?? 0);
               return (
                 <g key={`goal-${i}`}>
-                  <circle cx={series.x(i)} cy={y} r="8.5" fill="none" stroke="#d97706" strokeWidth="1.6" strokeDasharray="2.5 2.5">
+                  <circle cx={series.x(i)} cy={y} r="8.5" fill="none" stroke="#9a5a06" strokeWidth="1.6" strokeDasharray="2.5 2.5">
                     <title>{`Focus goal: ${GOAL_LABELS[goal] || goal} — ${series.filenames[i] || ''} (${series.dates[i]})`}</title>
                   </circle>
                 </g>

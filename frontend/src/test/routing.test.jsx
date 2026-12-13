@@ -54,7 +54,7 @@ describe('Routing — direct access and navigation', () => {
       return undefined;
     });
     renderAt('/history');
-    expect(await screen.findByRole('heading', { name: 'Session History' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Session history|'s sessions/ })).toBeInTheDocument();
   });
 
   it('renders the Settings page when deep-linked to /settings', async () => {
@@ -84,7 +84,7 @@ describe('Routing — direct access and navigation', () => {
   it('redirects / to /dashboard', async () => {
     stubFetch((url) => (url.includes('/api/v1/profiles') ? PROFILES : undefined));
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Analyze a New Video/i })).toBeInTheDocument();
   });
 
@@ -97,7 +97,7 @@ describe('Routing — direct access and navigation', () => {
     localStorage.setItem('smartspeak.activeProfile', 'p-deleted-elsewhere');
     stubFetch((url) => (url.includes('/api/v1/profiles') ? PROFILES : undefined));
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
     // The honest fallback, not a fabricated name and not the error boundary.
     expect(await screen.findByText('Select a profile to review its recorded sessions.')).toBeInTheDocument();
     expect(screen.queryByText("Showing Alice's recordings below.")).not.toBeInTheDocument();
@@ -108,7 +108,7 @@ describe('Routing — direct access and navigation', () => {
     localStorage.setItem('smartspeak.activeProfile', 'p-1');
     global.fetch = vi.fn(() => new Promise(() => {})); // profiles stay loading
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
     expect(screen.getByText('Select a profile to review its recorded sessions.')).toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
   });
@@ -117,7 +117,7 @@ describe('Routing — direct access and navigation', () => {
     localStorage.setItem('smartspeak.activeProfile', 'p-1');
     stubFetch((url) => (url.includes('/api/v1/profiles') ? { profiles: 'not-an-array' } : undefined));
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
     // Malformed payload is treated as "no valid profiles" — no fabricated name.
     expect(await screen.findByText('Select a profile to review its recorded sessions.')).toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
@@ -186,7 +186,7 @@ describe('Dashboard upload entry point and History scope', () => {
     localStorage.setItem('smartspeak.activeProfile', 'p-1');
     stubFetch((url) => (url.includes('/api/v1/profiles') ? PROFILES : undefined));
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
     // The entry point remains…
     expect(screen.getByRole('button', { name: /Analyze a New Video/i })).toBeInTheDocument();
     // …but the duplicated form does not.
@@ -224,12 +224,8 @@ describe('Dashboard upload entry point and History scope', () => {
     });
     renderAt('/history');
     expect(await screen.findByText('alice-talk.mp4')).toBeInTheDocument();
-    // Profile context is explicit (the chip names the profile; the header
-    // picker also shows the name, hence scoping the assertion to the chip).
-    // Visual spacing comes from the flex gap, so textContent reads
-    // "Viewing:Alice" without a space.
-    const viewing = screen.getByText('Viewing:');
-    expect(viewing.parentElement.querySelector('strong')).toHaveTextContent('Alice');
+    // Profile context is explicit: the page title names the profile.
+    expect(screen.getByRole('heading', { level: 1, name: "Alice's sessions" })).toBeInTheDocument();
     // …and the list is scoped to that profile on the wire.
     expect(historyUrl).toContain('profile_id=p-1');
   });
@@ -445,7 +441,7 @@ describe('Dashboard profiles alphabetical order and 4-profile limit with show al
     });
 
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
 
     // In alphabetical order: Alice, Bob, Charlie, david, Echo, Frank.
     // Initially, only top 4 (Alice, Bob, Charlie, david) should be rendered.
@@ -458,10 +454,10 @@ describe('Dashboard profiles alphabetical order and 4-profile limit with show al
     expect(screen.queryByRole('heading', { name: 'Echo' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Frank' })).not.toBeInTheDocument();
 
-    // Toggle button should be visible with "Show All Profiles (6)"
+    // Toggle button should be visible with "Show all 6"
     const toggleBtn = screen.getByTestId('toggle-profiles-btn');
     expect(toggleBtn).toBeInTheDocument();
-    expect(toggleBtn).toHaveTextContent(/Show All Profiles \(6\)/i);
+    expect(toggleBtn).toHaveTextContent(/Show all 6/i);
 
     // Click to show all profiles
     await user.click(toggleBtn);
@@ -503,7 +499,7 @@ describe('Dashboard profiles alphabetical order and 4-profile limit with show al
     });
 
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: /Your Speaking Workspace/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice overview/i })).toBeInTheDocument();
 
     // All 3 profiles are visible
     expect(await screen.findByRole('heading', { name: 'Aaron' })).toBeInTheDocument();

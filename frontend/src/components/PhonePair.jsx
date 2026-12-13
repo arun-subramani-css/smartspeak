@@ -55,7 +55,7 @@ const fmt = (s) => {
 const bigButton = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
   width: '100%', minHeight: 56, padding: '14px 18px', borderRadius: 12,
-  fontSize: '1rem', fontWeight: 700, cursor: 'pointer', border: 'none',
+  fontSize: '1rem', fontWeight: 600, cursor: 'pointer', border: 'none',
 };
 
 const cardStyle = {
@@ -315,7 +315,7 @@ export function PhonePair({ token }) {
         }}>
           <Smartphone size={24} />
         </div>
-        <h1 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: 10 }}>SmartSpeak</h1>
+        <h1 style={{ fontSize: '1.3rem', fontWeight: 600, marginTop: 10 }}>SmartSpeak</h1>
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Record your practice take on this phone</p>
       </div>
 
@@ -328,8 +328,8 @@ export function PhonePair({ token }) {
 
         {(phase === 'invalid' || phase === 'expired') && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={34} color="#d97706" style={{ marginBottom: 10 }} />
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 6 }}>
+            <AlertTriangle size={34} color="#9a5a06" style={{ marginBottom: 10 }} />
+            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>
               {phase === 'expired' ? 'This pairing code has expired' : 'This pairing code is no longer valid'}
             </h2>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
@@ -342,8 +342,8 @@ export function PhonePair({ token }) {
 
         {phase === 'success' && (
           <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <CheckCircle2 size={40} color="#10b981" style={{ marginBottom: 10 }} />
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 6 }}>Uploaded!</h2>
+            <CheckCircle2 size={40} color="#1d7348" style={{ marginBottom: 10 }} />
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 6 }}>Uploaded!</h2>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               You can close this page — your report is opening on the laptop.
             </p>
@@ -352,8 +352,8 @@ export function PhonePair({ token }) {
 
         {phase === 'error' && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={30} color="#dc2626" style={{ marginBottom: 10 }} />
-            <p role="alert" style={{ fontSize: '0.9rem', color: '#dc2626', marginBottom: 16 }}>{errorMsg}</p>
+            <AlertTriangle size={30} color="#b3261e" style={{ marginBottom: 10 }} />
+            <p role="alert" style={{ fontSize: '0.9rem', color: '#b3261e', marginBottom: 16 }}>{errorMsg}</p>
             <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={handleRetry}>
               <RefreshCw size={17} />
               Retry
@@ -362,17 +362,17 @@ export function PhonePair({ token }) {
         )}
 
         {(phase === 'ready' || phase === 'recording') && mode === 'recorder' && (
-          <div style={{ background: '#0f172a', borderRadius: 14, padding: 12 }}>
+          <div style={{ background: '#16181c', borderRadius: 14, padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span style={{ color: '#e2e8f0', fontSize: '0.85rem', fontWeight: 700, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span style={{ color: '#e3e6ea', fontSize: '0.85rem', fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center' }}>
                 {phase === 'recording' && (
-                  <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
+                  <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#b3261e', display: 'inline-block' }} />
                 )}
                 {phase === 'recording' ? 'Recording…' : 'Front camera ready'}
               </span>
               <span style={{
-                fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700,
-                color: phase === 'recording' ? '#f87171' : '#94a3b8',
+                fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 600,
+                color: phase === 'recording' ? '#b3261e' : '#6f7680',
                 background: 'rgba(255,255,255,0.08)', padding: '2px 10px', borderRadius: 6,
               }}>
                 {fmt(elapsed)}
@@ -394,14 +394,14 @@ export function PhonePair({ token }) {
                   Start recording
                 </button>
               ) : (
-                <button type="button" style={{ ...bigButton, background: '#dc2626', color: '#fff' }} onClick={stopRecording}>
+                <button type="button" style={{ ...bigButton, background: '#b3261e', color: '#fff' }} onClick={stopRecording}>
                   <Square size={17} />
                   Stop
                 </button>
               )}
             </div>
 
-            <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.75rem', margin: '10px 4px 2px' }}>
+            <p style={{ textAlign: 'center', color: '#6f7680', fontSize: '0.75rem', margin: '10px 4px 2px' }}>
               Nothing uploads until you stop and tap Upload.
             </p>
           </div>
@@ -441,7 +441,7 @@ export function PhonePair({ token }) {
             />
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: '0.85rem', color: '#dc2626', marginTop: 12 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: '0.85rem', color: '#b3261e', marginTop: 12 }}>{errorMsg}</p>
             )}
 
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 14, textAlign: 'center', lineHeight: 1.5 }}>
@@ -453,7 +453,7 @@ export function PhonePair({ token }) {
 
         {phase === 'review' && file && (
           <div>
-            <p style={{ fontSize: '0.92rem', fontWeight: 700, marginBottom: 10 }}>Ready to upload</p>
+            <p style={{ fontSize: '0.92rem', fontWeight: 600, marginBottom: 10 }}>Ready to upload</p>
             <div style={{
               display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
               background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
@@ -461,7 +461,7 @@ export function PhonePair({ token }) {
             }}>
               <Camera size={20} color="var(--accent)" />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.88rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {file.name}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -471,7 +471,7 @@ export function PhonePair({ token }) {
             </div>
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: '0.85rem', color: '#dc2626', marginBottom: 10 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: '0.85rem', color: '#b3261e', marginBottom: 10 }}>{errorMsg}</p>
             )}
 
             <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={() => startUpload(file)}>
@@ -501,9 +501,9 @@ export function PhonePair({ token }) {
               </span>
               <strong>{progress}%</strong>
             </div>
-            <div style={{ background: 'var(--border-subtle)', borderRadius: 999, height: 10, overflow: 'hidden' }}>
+            <div style={{ background: 'var(--border-subtle)', borderRadius: 4, height: 10, overflow: 'hidden' }}>
               <div style={{
-                width: `${progress}%`, height: '100%', borderRadius: 999,
+                width: `${progress}%`, height: '100%', borderRadius: 4,
                 background: 'var(--accent)', transition: 'width 0.2s ease',
               }} />
             </div>

@@ -98,12 +98,11 @@ describe('TimelineChart', () => {
     expect(screen.getAllByText(/1m00s/).length).toBeGreaterThan(0); // duration in header + axis
   });
 
-  it('renders the WPM plot svg plus lucide icon svgs', () => {
+  it('renders a single chart svg (no decorative icons)', () => {
     const { container } = render(
       <TimelineChart speechAnalysis={speechAnalysis} visualAnalysis={visualAnalysis} fusionReport={fusionReport} />,
     );
-    // 1 chart svg + Activity legend icon = 2
-    expect(container.querySelectorAll('svg')).toHaveLength(2);
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('renders a polyline per WPM window plus the baseline', () => {
@@ -119,7 +118,7 @@ describe('TimelineChart', () => {
     const { container } = render(
       <TimelineChart speechAnalysis={speechAnalysis} visualAnalysis={visualAnalysis} fusionReport={fusionReport} />,
     );
-    expect(container.querySelector('svg text')?.textContent).toContain('ideal');
+    expect(container.querySelector('svg text')?.textContent).toContain('110–160 WPM');
   });
 
   it('renders one rect per timeline range across all lanes', () => {
@@ -1077,13 +1076,13 @@ describe('Key Behavioral Feedback grouped list in StatusTracker', () => {
     // Medium severity: Repeated 'I think that'
     expect(grouped[1].description).toBe("Repeated 'I think that'");
     expect(grouped[1].count).toBe(27);
-    expect(grouped[1].timeLabel).toBe('— 0:00-0:41');
+    expect(grouped[1].timeLabel).toBe('0:00–0:41');
     expect(grouped[1].timestamp).toBe(0.0);
 
     // Minor severity: Used filler word 'um' (grouped from 2 occurrences)
     expect(grouped[2].description).toBe("Used filler word 'um'");
     expect(grouped[2].count).toBe(2);
-    expect(grouped[2].timeLabel).toBe('— 0:10-0:15');
+    expect(grouped[2].timeLabel).toBe('0:10–0:15');
     expect(grouped[2].timestamp).toBe(10.0);
   });
 
@@ -1101,7 +1100,7 @@ describe('Key Behavioral Feedback grouped list in StatusTracker', () => {
     expect(await screen.findByText('Key Behavioral Feedback (2 groups)')).toBeInTheDocument();
     expect(screen.getByText("Repeated 'test phrase'")).toBeInTheDocument();
     expect(screen.getByText('x27')).toBeInTheDocument();
-    expect(screen.getByText('— 0:00-0:41')).toBeInTheDocument();
+    expect(screen.getByText('0:00–0:41')).toBeInTheDocument();
     expect(screen.getByText("Used filler word 'like'")).toBeInTheDocument();
     expect(screen.getByText('x2')).toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Video, VideoOff, Volume2, VolumeX, Play, Pause } from 'lucide-react';
+import { VideoOff, Volume2, VolumeX, Play, Pause } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
 /**
@@ -77,7 +77,7 @@ export function ReportVideoProvider({ sessionId, children }) {
     <ReportVideoContext.Provider value={ctx}>
       {state === 'error' && (
         <div style={{
-          background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c',
+          background: '#fbefee', border: '1px solid #efcfcb', color: '#b3261e',
           borderRadius: 'var(--radius-lg)', padding: '12px 18px', fontSize: '0.85rem', marginBottom: 24,
           display: 'flex', alignItems: 'center', gap: 8,
         }}>
@@ -112,18 +112,13 @@ export function ReportVideoPlayer() {
 
   return (
     <div className="animate-fade-in no-print" style={{
-      background: '#0f172a',
+      background: '#16181c',
       borderRadius: 'var(--radius-lg)',
-      padding: '16px',
-      marginBottom: 24,
+      padding: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <span style={{ color: '#e2e8f0', fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Video size={16} color="#60a5fa" />
-          Session Video
-          <span style={{ fontWeight: 400, color: '#94a3b8', fontSize: '0.75rem' }}>
-            — click any highlighted moment below to jump here
-          </span>
+        <span style={{ color: '#e3e6ea', fontSize: 14, fontWeight: 500 }}>
+          Session video
         </span>
         <button
           type="button"
@@ -133,8 +128,8 @@ export function ReportVideoPlayer() {
             if (v) { v.muted = !v.muted; setMuted(v.muted); }
           }}
           style={{
-            background: 'rgba(255,255,255,0.08)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.15)',
-            borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', cursor: 'pointer',
+            background: 'rgba(255,255,255,0.08)', color: '#cfd4da', border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 6, height: 28, padding: '0 8px', fontSize: 13, cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', gap: 5,
           }}
           aria-label={muted ? 'Unmute video' : 'Mute video'}
@@ -173,7 +168,7 @@ export function ReportVideoPlayer() {
         >
           {playing ? <Pause size={16} /> : <Play size={16} />}
         </button>
-        <span style={{ color: '#94a3b8', fontSize: '0.72rem', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+        <span style={{ color: '#a8afb8', fontSize: 12, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
           {fmt(current)} / {fmt(duration)}
         </span>
         <div
@@ -184,7 +179,7 @@ export function ReportVideoPlayer() {
             const v = document.querySelector('video[data-report-video="1"]');
             if (v && duration) { v.currentTime = frac * duration; }
           }}
-          style={{ flex: 1, height: 8, background: 'rgba(255,255,255,0.12)', borderRadius: 4, cursor: 'pointer', position: 'relative' }}
+          style={{ flex: 1, height: 6, background: 'rgba(255,255,255,0.16)', borderRadius: 3, cursor: 'pointer', position: 'relative' }}
           role="slider"
           aria-label="Seek bar"
           aria-valuemin={0}
@@ -193,7 +188,7 @@ export function ReportVideoPlayer() {
         >
           <div style={{
             width: duration ? `${(current / duration) * 100}%` : '0%',
-            height: '100%', background: 'linear-gradient(90deg, #1d4ed8, #60a5fa)', borderRadius: 4,
+            height: '100%', background: '#ffffff', borderRadius: 4,
             transition: 'width 0.15s linear', pointerEvents: 'none',
           }} />
         </div>

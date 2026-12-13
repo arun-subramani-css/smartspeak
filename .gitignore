@@ -62,3 +62,12 @@ start_helper.bat
 
 # Local archives too large for GitHub (GitHub rejects files >100 MB)
 smart speak.rar
+
+# Local run logs, scratch exports and archives
+*.log
+documents.rar
+confidence_features.csv
+confidence_features.csv.xlsx
+documents/prompt_*.txt
+documents/*r.docx
+.claude/

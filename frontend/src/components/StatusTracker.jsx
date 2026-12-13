@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  RefreshCw, CheckCircle2, Clock, AlertTriangle, Music, Image as ImageIcon,
-  Copy, Check, ArrowLeft, Film, MessageSquare, Gauge, AlertOctagon, Repeat, Sparkles, Download
+  RefreshCw, AlertTriangle, Copy, Check, Download, Upload, X,
 } from 'lucide-react';
 import { TimelineChart } from './TimelineChart';
 import { ReportVideoProvider, ReportVideoPlayer, useReportVideo } from './ReportVideoPlayer';
@@ -50,19 +49,18 @@ export function rewriteFor(rewrites, mistake) {
 function RewriteCallout({ rewrite }) {
   return (
     <div style={{
-      padding: '8px 12px',
-      borderRadius: '8px',
-      background: '#f0fdf4',
-      border: '1px solid #bbf7d0',
+      padding: '12px 16px',
+      borderRadius: 'var(--radius-md)',
+      background: 'var(--bg-surface-hover)',
+      border: '1px solid var(--border-subtle)',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700, color: '#15803d' }}>
-        <Sparkles size={12} />
+      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
         <span>Suggested rewrite</span>
       </div>
-      <div style={{ fontSize: '0.8rem', marginTop: '4px', color: 'var(--text-muted)', textDecoration: 'line-through' }}>
+      <div style={{ fontSize: 14, marginTop: 4, color: 'var(--text-muted)', textDecoration: 'line-through' }}>
         “{rewrite.original_segment}”
       </div>
-      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#166534' }}>
+      <div style={{ fontSize: 15, color: 'var(--text-primary)' }}>
         “{rewrite.rewritten_segment}”
       </div>
     </div>
@@ -136,19 +134,19 @@ export function groupFeedbackItems(items) {
   }
 
   const grouped = Array.from(groupedMap.values()).map((entry) => {
-    let timeLabel = `@${Number(entry.timestamp).toFixed(1)}s`;
+    let timeLabel = formatTimeMSS(entry.timestamp);
     if (entry.end > entry.start) {
-      timeLabel = `— ${formatTimeMSS(entry.start)}-${formatTimeMSS(entry.end)}`;
+      timeLabel = `${formatTimeMSS(entry.start)}–${formatTimeMSS(entry.end)}`;
     } else if (entry.timestamps.length > 1) {
       const minT = Math.min(...entry.timestamps);
       const maxT = Math.max(...entry.timestamps);
       if (maxT > minT) {
-        timeLabel = `— ${formatTimeMSS(minT)}-${formatTimeMSS(maxT)}`;
+        timeLabel = `${formatTimeMSS(minT)}–${formatTimeMSS(maxT)}`;
       } else {
-        timeLabel = `@${formatTimeMSS(minT)}`;
+        timeLabel = formatTimeMSS(minT);
       }
     } else {
-      timeLabel = `@${formatTimeMSS(entry.timestamp)}`;
+      timeLabel = formatTimeMSS(entry.timestamp);
     }
 
     return {
@@ -167,10 +165,9 @@ export function groupFeedbackItems(items) {
   return grouped;
 }
 
-function scoreColor(v) {
-  if (v >= 70) return '#10b981';
-  if (v >= 40) return '#f59e0b';
-  return '#ef4444';
+function scoreColor() {
+  // Metric bars are neutral; the number beside them carries the meaning.
+  return 'var(--text-secondary)';
 }
 
 /** Thin colored progress bar under a metric value. */
@@ -178,13 +175,12 @@ function MetricBar({ value, color }) {
   const v = Math.max(0, Math.min(100, Number(value) || 0));
   const c = color || scoreColor(v);
   return (
-    <div style={{ height: '5px', background: 'var(--border-subtle)', borderRadius: '3px', overflow: 'hidden', marginTop: '10px' }}>
+    <div style={{ height: 4, background: 'var(--bg-subtle)', borderRadius: 2, overflow: 'hidden', marginTop: 12 }}>
       <div style={{
         width: `${v}%`,
         height: '100%',
-        background: `linear-gradient(90deg, ${c}, ${c}aa)`,
-        borderRadius: '3px',
-        transition: 'width 0.6s ease',
+        background: c,
+        borderRadius: 2,
       }} />
     </div>
   );
@@ -200,6 +196,9 @@ function Seekable({ t, children, style, as: El = 'span', ...rest }) {
   return (
     <El
       onClick={hasVideo ? () => seekTo(t) : undefined}
+      onKeyDown={hasVideo ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seekTo(t); } } : undefined}
+      role={hasVideo ? 'button' : undefined}
+      tabIndex={hasVideo ? 0 : undefined}
       title={hasVideo ? 'Click to watch this moment' : undefined}
       style={{ ...style, ...(hasVideo ? { cursor: 'pointer' } : {}) }}
       {...rest}
@@ -417,54 +416,25 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   };
 
   const getStatusBadge = (status) => {
-    switch (status) {
-      case 'uploaded':
-        return <span className="badge-pill" style={{ background: '#eff6ff', color: '#2563eb' }}>Staged & Queued</span>;
-      case 'processing':
-        return (
-          <span className="badge-pill" style={{ background: '#fef3c7', color: '#d97706' }}>
-            <RefreshCw size={12} className="animate-spin" /> Processing
-          </span>
-        );
-      case 'processed':
-        return (
-          <span className="badge-pill" style={{ background: '#ecfdf5', color: '#059669' }}>
-            <CheckCircle2 size={12} /> Audio & Frames Processed
-          </span>
-        );
-      case 'speech_analysis_complete':
-        return (
-          <span className="badge-pill" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
-            <Sparkles size={12} /> Speech Analysis Complete
-          </span>
-        );
-      case 'visual_analysis_complete':
-        return (
-          <span className="badge-pill" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
-            <ImageIcon size={12} /> Visual Analysis Complete
-          </span>
-        );
-      case 'ready_for_fusion':
-        return (
-          <span className="badge-pill" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
-            <CheckCircle2 size={12} /> Speech & Visual Complete (Ready for Fusion)
-          </span>
-        );
-      case 'fusion_complete':
-        return (
-          <span className="badge-pill" style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <CheckCircle2 size={12} /> Complete Coaching Analysis Ready
-          </span>
-        );
-      case 'failed':
-        return (
-          <span className="badge-pill" style={{ background: '#fef2f2', color: '#dc2626' }}>
-            <AlertTriangle size={12} /> Processing Failed
-          </span>
-        );
-      default:
-        return <span className="badge-pill">{status}</span>;
-    }
+    const map = {
+      uploaded: ['var(--text-muted)', 'Queued'],
+      processing: ['var(--warn)', 'Processing'],
+      processed: ['var(--text-muted)', 'Audio and frames extracted'],
+      speech_analysis_complete: ['var(--text-muted)', 'Speech analyzed'],
+      visual_analysis_complete: ['var(--text-muted)', 'Video analyzed'],
+      ready_for_fusion: ['var(--text-muted)', 'Speech and video analyzed'],
+      fusion_complete: ['var(--good)', 'Report ready'],
+      failed: ['var(--bad)', 'Processing failed'],
+    };
+    const [color, label] = map[status] || ['var(--text-muted)', status];
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--text-secondary)' }}>
+        {status === 'processing'
+          ? <RefreshCw size={14} strokeWidth={1.5} className="animate-spin" color={color} />
+          : <span className="dot" style={{ background: color }} />}
+        {label}
+      </span>
+    );
   };  // Retention: media (video/audio/frames) may have been cleaned up while the
   // analytics record survived — never render broken media elements.
   const mediaDeleted = Boolean(statusData?.media_deleted);
@@ -495,118 +465,87 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   };
   const confidenceGated = breakdown?.confidence?.status === 'gated';
 
+  const fileSizeLabel = statusData?.file_size
+    ? (statusData.file_size >= 1024 * 1024
+        ? `${(statusData.file_size / (1024 * 1024)).toFixed(1)} MB`
+        : `${(statusData.file_size / 1024).toFixed(0)} KB`)
+    : null;
+  const uploadedLabel = statusData?.upload_timestamp
+    ? new Date(statusData.upload_timestamp).toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+    : null;
+
+  const sessionDetails = (
+    <section className="panel no-print" aria-label="Session details" style={{ padding: '16px 20px' }}>
+      <dl className="detail-list">
+        <div><dt>Recorded</dt><dd className="num">{uploadedLabel || '…'}</dd></div>
+        <div><dt>Size</dt><dd className="num">{fileSizeLabel || '…'}</dd></div>
+        <div>
+          <dt>Session ID</dt>
+          <dd style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+              {sessionId}
+            </code>
+            <button
+              onClick={copySessionId}
+              className="btn-light"
+              aria-label={copied ? 'Session ID copied' : 'Copy session ID'}
+              style={{ height: 24, padding: '0 8px', fontSize: 12, flexShrink: 0 }}
+            >
+              {copied ? <Check size={14} strokeWidth={1.5} color="var(--good)" /> : <Copy size={14} strokeWidth={1.5} />}
+              <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+
   return (
-    <div className="pro-card">
+    <div className="report">
       {/* Hidden print-only report header */}
-      <div className="print-show" style={{ display: 'none', padding: '4px 0 18px', borderBottom: '2px solid #e2e8f0', marginBottom: '8px' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>SmartSpeak Coaching Report</h1>
-        <p style={{ fontSize: '0.85rem', color: '#475569', margin: '4px 0 0' }}>
-          {statusData?.original_filename || 'Session'} · generated {new Date().toLocaleString()}
+      <div className="print-show" style={{ display: 'none', padding: '0 0 16px', borderBottom: '1px solid #e3e6ea', marginBottom: 16 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>SmartSpeak coaching report</h1>
+        <p style={{ fontSize: 13, color: '#4a4f57', margin: '4px 0 0' }}>
+          {statusData?.original_filename || 'Session'}, generated {new Date().toLocaleString()}
         </p>
       </div>
 
-      <div className="pro-card-header">
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-            Processing Status & Metrics
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Real-time pipeline monitoring & speech analysis report
-          </p>
+      <div className="page-head no-print">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="page-title" style={{ overflowWrap: 'anywhere' }}>
+            {statusData?.original_filename || 'Session report'}
+          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+            {statusData && getStatusBadge(statusData.status)}
+            {uploadedLabel && <span className="num" style={{ fontSize: 14, color: 'var(--text-muted)' }}>{uploadedLabel}</span>}
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="page-actions">
           {fusionReport && onCompareWithPrevious && (
-            <button onClick={onCompareWithPrevious} className="btn-light no-print" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
-              <GitCompare size={15} />
+            <button onClick={onCompareWithPrevious} className="btn-light" style={{ height: 40 }}>
+              <GitCompare size={16} strokeWidth={1.5} />
               <span>Compare with previous</span>
             </button>
           )}
           {fusionReport && (
-            <button onClick={() => window.print()} className="btn-primary no-print" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
-              <Download size={16} />
+            <button onClick={() => window.print()} className="btn-light" style={{ height: 40 }}>
+              <Download size={16} strokeWidth={1.5} />
               <span>Download PDF</span>
             </button>
           )}
-          <button onClick={onReset} className="btn-light no-print">
-            <ArrowLeft size={16} />
+          <button onClick={onReset} className="btn-primary">
+            <Upload size={16} strokeWidth={1.5} />
             <span>Upload Another Video</span>
           </button>
         </div>
       </div>
 
-      <div className="pro-card-body">
         <ReportVideoProvider sessionId={sessionId}>
         {/* "vs your previous session" strip (profile-scoped compare) */}
         {fusionReport && <PreviousSessionStrip sessionId={sessionId} />}
-        {/* Session Metadata Banner — compact while processing */}
-        <div className="no-print" style={{
-          background: 'var(--bg-subtle)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '14px 20px',
-          marginBottom: '24px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px'
-        }}>
-          <div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-              Session Identifier (UUID)
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
-              <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)', overflowWrap: 'anywhere' }}>
-                {sessionId}
-              </code>
-              <button
-                onClick={copySessionId}
-                className="btn-light"
-                aria-label={copied ? 'Session ID copied' : 'Copy session ID'}
-                style={{ padding: '3px 8px', fontSize: '0.75rem' }}
-              >
-                {copied ? <Check size={14} color="#15803d" /> : <Copy size={14} />}
-                <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', fontSize: '0.85rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-            <div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>
-                File
-              </span>
-              <strong style={{ color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{statusData?.original_filename || '...'}</strong>
-            </div>
-
-            <div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>
-                Size
-              </span>
-              <strong style={{ color: 'var(--text-primary)' }}>
-                {statusData?.file_size
-                  ? (statusData.file_size >= 1024 * 1024
-                      ? `${(statusData.file_size / (1024 * 1024)).toFixed(2)} MB`
-                      : `${(statusData.file_size / 1024).toFixed(0)} KB`)
-                  : '...'}
-              </strong>
-            </div>
-
-            <div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>
-                Timestamp
-              </span>
-              <span>
-                {statusData?.upload_timestamp
-                  ? new Date(statusData.upload_timestamp).toLocaleString(undefined, {
-                      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-                    })
-                  : '...'}
-              </span>
-            </div>
-          </div>
-        </div>
 
         {/* Loading Skeleton */}
         {loading && !statusData && (
@@ -619,7 +558,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
         {error && !statusData && (
           <div role="alert" style={{
-            background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c',
+            background: '#fbefee', border: '1px solid #efcfcb', color: '#b3261e',
             borderRadius: 'var(--radius-lg)', padding: '14px 18px', fontSize: '0.88rem',
             display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16,
             flexWrap: 'wrap'
@@ -628,7 +567,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             {sessionMissing ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span><strong>Session not found:</strong> {error}</span>
-                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#fca5a5' }}>
+                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#efcfcb' }}>
                   <span>Upload Another Video</span>
                 </button>
               </span>
@@ -643,34 +582,28 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             {/* Session banner stays visible while processing; metadata only once done */}
             {statusData.status === 'processing' && (() => {
               const stageLabels = {
-                processing: 'Extracting audio & video frames...',
-                analyzing: 'Running speech & visual analysis...',
-                fusion: 'Building your fusion report...',
+                processing: 'Extracting audio and video frames',
+                analyzing: 'Analyzing speech and body language',
+                fusion: 'Building your report',
               };
               const bars = [
                 { key: 'speech_progress', label: 'Speech', data: statusData.speech_progress },
                 { key: 'visual_progress', label: 'Visual', data: statusData.visual_progress },
               ].filter((b) => b.data && typeof b.data.percent === 'number');
               return (
-                <div style={{
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '18px 20px',
-                  marginBottom: '24px'
-                }}>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: bars.length ? '12px' : '0' }}>
-                    <RefreshCw size={16} className="animate-spin" color="var(--accent)" />
-                    <span>{stageLabels[statusData.progress_stage] || 'Processing your video...'}</span>
+                <div className="panel" style={{ padding: '16px 20px', marginBottom: 24 }}>
+                  <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: bars.length ? 12 : 0 }}>
+                    <RefreshCw size={16} strokeWidth={1.5} className="animate-spin" color="var(--text-muted)" />
+                    <span>{stageLabels[statusData.progress_stage] || 'Processing your video'}</span>
                   </div>
                   {bars.map(({ key, label, data }) => (
                     <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', width: '52px' }}>{label}</span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', width: '52px' }}>{label}</span>
                       <div style={{ flex: 1, height: '6px', background: 'var(--border-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
                         <div style={{
                           width: `${Math.min(100, Math.max(2, data.percent))}%`,
                           height: '100%',
-                          background: 'linear-gradient(90deg, var(--accent), #60a5fa)',
+                          background: 'var(--accent)',
                           borderRadius: '3px',
                           transition: 'width 0.6s ease',
                         }} />
@@ -681,133 +614,87 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                     </div>
                   ))}
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                    You can keep this tab open — the report will appear here automatically.
+                    Keep this tab open; the report appears here when it is ready.
                   </div>
                 </div>
               );
             })()}
 
-            {/* Status Bar */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '10px',
-              padding: '14px 18px',
-              background: '#ffffff',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)',
-              marginBottom: '24px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Status:</span>
-                {getStatusBadge(statusData.status)}
-              </div>
-            </div>
-
-            {/* Session Video — hidden entirely when the file is gone */}
-            <ReportVideoPlayer />
-
             {/* Error Banner */}
             {statusData.status === 'failed' && (
               <div style={{
                 padding: '18px',
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
+                background: '#fbefee',
+                border: '1px solid #efcfcb',
                 borderRadius: 'var(--radius-lg)',
-                color: '#dc2626',
+                color: '#b3261e',
                 marginBottom: '24px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.95rem', marginBottom: '4px' }}>
-                  <AlertTriangle size={20} />
-                  <span>Processing Failed</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
+                  <AlertTriangle size={16} strokeWidth={1.5} />
+                  <span>Processing failed</span>
                 </div>
-                <p style={{ fontSize: '0.875rem', color: '#991b1b', marginBottom: '12px' }}>
+                <p style={{ fontSize: '0.875rem', color: '#b3261e', marginBottom: '12px' }}>
                   Reason: {statusData.error_reason || 'Unknown decoding or speech analysis error.'}
                 </p>
-                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#fca5a5' }}>
-                  <span>Try Uploading Again</span>
+                <button onClick={onReset} className="btn-light" style={{ background: '#ffffff', borderColor: '#efcfcb' }}>
+                  <span>Try uploading again</span>
                 </button>
               </div>
             )}
 
-            {/* Improvement Plan — prescriptive actions, above the score */}
-            <ImprovementPlan fusionReport={fusionReport} />
+            <div className="report-workspace">
+              <aside className="report-aside" aria-label="Session video and details">
+                <ReportVideoPlayer />
+            {/* Retention notice — media gone, analytics preserved */}
+            {mediaDeleted && (
+              <div className="panel" style={{
+                background: 'var(--bg-surface-hover)',
+                padding: '16px 20px',
+                fontSize: 14,
+                color: 'var(--text-secondary)',
+              }} role="status">
+                <strong style={{ color: 'var(--text-primary)' }}>Media removed after the 30-day retention period.</strong>{' '}
+                The video, audio and frame previews for this session were deleted. Your transcript,
+                scores, report and progress history are preserved.
+              </div>
+            )}
+
+                {sessionDetails}
+              </aside>
+
+              <div className="report-main">
 
             {/* Overall Performance & SmartSpeak Index Hero Card */}
             {fusionReport && (
-              <div className="pro-card print-break-avoid" style={{ marginBottom: '24px' }}>
-                <div className="pro-card-body" style={{ padding: '24px 28px' }}>
-                {/* Score header: score prominent, grade secondary */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '22px', flexWrap: 'wrap' }}>
-                    <div style={{
-                      width: '88px',
-                      height: '88px',
-                      borderRadius: '50%',
-                      background: 'var(--accent-light)',
-                      border: '3px solid var(--accent)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      <span style={{ fontSize: '1.9rem', fontWeight: 800, lineHeight: 1, color: 'var(--accent-contrast)' }}>
-                        {Math.round(fusionReport.smartspeak_index)}
-                      </span>
-                      <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent)', marginTop: '2px' }}>
-                        Score / 100
-                      </span>
-                    </div>
-
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <h3 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, letterSpacing: '-0.01em', color: 'var(--text-primary)' }}>
-                          Overall Performance Score
-                        </h3>
-                        {/* Grade badge — visually secondary to the score */}
-                        <span className="badge-pill" style={{
-                          padding: '3px 10px',
-                          borderRadius: 'var(--radius-full)',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          letterSpacing: '0.03em',
-                          textTransform: 'uppercase',
-                          background: fusionReport.grade === 'Executive' ? '#ecfdf5' :
-                                      fusionReport.grade === 'Polished' ? '#eff6ff' :
-                                      fusionReport.grade === 'Competent' ? '#f0fdfa' : '#fffbeb',
-                          border: `1px solid ${fusionReport.grade === 'Executive' ? '#a7f3d0' :
-                                      fusionReport.grade === 'Polished' ? '#bfdbfe' :
-                                      fusionReport.grade === 'Competent' ? '#99f6e4' : '#fde68a'}`,
-                          color: fusionReport.grade === 'Executive' ? '#15803d' :
-                                 fusionReport.grade === 'Polished' ? '#1d4ed8' :
-                                 fusionReport.grade === 'Competent' ? '#0f766e' : '#b45309',
-                        }}>
-                          {fusionReport.grade}
-                        </span>
-                      </div>
-                      <p style={{ margin: '6px 0 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                        Composite SmartSpeak Index evaluating verbal pacing, physical presence & confidence
-                      </p>
-                    </div>
+              <>
+              <div className="pro-card print-break-avoid">
+                <div className="pro-card-body">
+                {/* Score: the figure leads, grade beside it */}
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                    <span className="score-figure">{Math.round(fusionReport.smartspeak_index)}</span>
+                    <span className="num" style={{ fontSize: 18, color: 'var(--text-muted)' }}>/100</span>
+                  </div>
+                  <div style={{ paddingBottom: 6 }}>
+                    <h2 style={{ fontSize: 17, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                      Overall Performance Score
+                    </h2>
+                    <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>
+                      Grade <span style={{ color: 'var(--accent)', fontWeight: 500 }}>{fusionReport.grade}</span>
+                      <span style={{ color: 'var(--text-muted)' }}> on the SmartSpeak Index</span>
+                    </p>
                   </div>
                 </div>
 
                 {/* Component scores — aligned compact cards with their actual
                     contribution to the index (server-computed effective weight
                     × score). Responsive wrap; no fixed-width rows. */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                  gap: '12px',
-                  marginTop: '20px',
-                }}>
+                <div className="component-row">
                   {[
-                    { key: 'verbal', label: 'Verbal', value: fusionReport.verbal_score, color: '#15803d', tint: '#f0fdf4', border: '#bbf7d0' },
-                    { key: 'non_verbal', label: 'Non-Verbal', value: fusionReport.non_verbal_score, color: '#1d4ed8', tint: '#eff6ff', border: '#bfdbfe' },
-                    { key: 'ml_confidence', label: 'Confidence', value: fusionReport.ml_confidence_score, color: '#0f766e', tint: '#f0fdfa', border: '#99f6e4' },
+                    { key: 'verbal', label: 'Verbal', value: fusionReport.verbal_score },
+                    { key: 'non_verbal', label: 'Non-Verbal', value: fusionReport.non_verbal_score },
+                    { key: 'ml_confidence', label: 'Confidence', value: fusionReport.ml_confidence_score },
                   ].map((comp) => {
                     const compData = componentByKey(comp.key);
                     const excluded = compData ? !compData.included : (comp.key === 'ml_confidence' && confidenceGated);
@@ -816,26 +703,20 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                       ? Math.round(effWeight * comp.value * 10) / 10
                       : null;
                     return (
-                      <div key={comp.key} style={{
-                        background: excluded ? 'var(--bg-subtle)' : comp.tint,
-                        border: `1px solid ${excluded ? 'var(--border-subtle)' : comp.border}`,
-                        borderRadius: 'var(--radius-lg)',
-                        padding: '12px 14px',
-                        minWidth: 0,
-                      }}>
-                        <span style={{ display: 'block', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                      <div key={comp.key} className="component-cell">
+                        <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)' }}>
                           {comp.label} ({weightLabel(comp.key, comp.key === 'ml_confidence' ? '20%' : '40%')})
                         </span>
-                        <strong style={{ display: 'block', fontSize: '1.3rem', fontWeight: 800, color: excluded ? 'var(--text-muted)' : comp.color, marginTop: '2px' }}>
+                        <strong className="num" style={{ display: 'block', fontSize: 22, fontWeight: 500, color: excluded ? 'var(--text-muted)' : 'var(--text-primary)', marginTop: 2 }}>
                           {excluded ? 'Excluded' : `${comp.value}%`}
                         </strong>
                         {contribution != null && (
-                          <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          <span className="num" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
                             adds {contribution} pts to the index
                           </span>
                         )}
                         {excluded && compData?.excluded_reason && (
-                          <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
                             {compData.excluded_reason}
                           </span>
                         )}
@@ -847,18 +728,18 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 {/* Confidence gating notice (approved criteria) */}
                 {confidenceGated && (
                   <div style={{
-                    marginTop: '14px',
-                    padding: '10px 14px',
-                    background: '#fffbeb',
-                    border: '1px solid #fde68a',
-                    borderRadius: '10px',
+                    marginTop: 16,
+                    padding: '12px 16px',
+                    background: 'var(--warn-bg)',
+                    border: '1px solid var(--warn-border)',
+                    borderRadius: 'var(--radius-md)',
                     display: 'flex',
                     gap: '8px',
                     alignItems: 'flex-start',
                   }} role="status">
-                    <AlertTriangle size={16} color="#b45309" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <AlertTriangle size={16} color="#9a5a06" style={{ flexShrink: 0, marginTop: 2 }} />
                     <div>
-                      <strong style={{ fontSize: '0.85rem', color: '#92400e' }}>
+                      <strong style={{ fontSize: '0.85rem', color: '#9a5a06' }}>
                         Confidence not reliable for this framing.
                       </strong>
                       <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
@@ -872,85 +753,63 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                     component breakdown, same section, rendered once. */}
                 <ScoreBreakdownPanel breakdown={breakdown} />
 
-                {/* Vocal tension: informational, never part of the index. */}
-                <VocalTensionCard stress={fusionReport.stress_analysis} />
+                </div>
+              </div>
 
+            {/* Session timeline — where in the take each moment happened */}
+            {speechAnalysis && visualAnalysis && (
+              <div className="print-break-avoid">
+                <TimelineWithSeek
+                  speechAnalysis={speechAnalysis}
+                  visualAnalysis={visualAnalysis}
+                  fusionReport={fusionReport}
+                />
+              </div>
+            )}
+
+            {/* Improvement Plan — prescriptive actions right under the score */}
+            <ImprovementPlan fusionReport={fusionReport} />
+
+            {((fusionReport.mistakes && fusionReport.mistakes.length > 0) ||
+              (fusionReport.speech_gesture_correlation && fusionReport.speech_gesture_correlation.length > 0)) && (
+              <section className="panel print-break-avoid" aria-labelledby="notes-heading">
+                <div className="pro-card-header">
+                  <div>
+                    <h2 id="notes-heading" className="section-title">Notes on this take</h2>
+                    <p className="section-sub">Click a timecode to watch that moment.</p>
+                  </div>
+                </div>
+                <div className="pro-card-body" style={{ paddingTop: 8 }}>
                 {/* Behavioral Cues & Feedback */}
                 {fusionReport.mistakes && fusionReport.mistakes.length > 0 && (() => {
                   const groupedMistakes = groupFeedbackItems(fusionReport.mistakes);
                   const displayedMistakes = showAllMistakes ? groupedMistakes : groupedMistakes.slice(0, 6);
                   return (
-                    <div style={{
-                      marginTop: '18px',
-                      paddingTop: '16px',
-                      borderTop: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px'
-                    }}>
-                      <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                         Key Behavioral Feedback ({groupedMistakes.length} {groupedMistakes.length === 1 ? 'group' : 'groups'})
                       </span>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <ul className="note-list">
                         {displayedMistakes.map((item, idx) => (
-                          <Seekable key={idx} t={item.timestamp} as="div" style={{
-                            background: 'var(--bg-subtle)',
-                            borderRadius: '8px',
-                            padding: '6px 12px',
-                            fontSize: '0.8rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            border: '1px solid var(--border-subtle)',
-                            color: 'var(--text-primary)',
-                            transition: 'background 0.15s ease'
-                          }}>
-                            <span style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              background: item.severity === 'high' ? '#dc2626' : item.severity === 'medium' ? '#b45309' : '#1d4ed8',
-                              flexShrink: 0
-                            }} />
-                            <span>{item.description}</span>
-                            {item.count > 1 && (
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: '10px',
-                                background: 'rgba(0, 0, 0, 0.06)',
-                                color: 'var(--text-secondary)'
-                              }}>
-                                x{item.count}
-                              </span>
-                            )}
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{item.timeLabel}</span>
-                          </Seekable>
+                          <li key={idx}>
+                            <Seekable t={item.timestamp} as="div" className="note-row">
+                              <span className="timecode">{item.timeLabel}</span>
+                              <span className="dot" style={{ background: item.severity === 'high' ? 'var(--bad)' : item.severity === 'medium' ? 'var(--warn)' : 'var(--text-muted)' }} />
+                              <span style={{ flex: 1, minWidth: 0 }}>{item.description}</span>
+                              {item.count > 1 && <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>x{item.count}</span>}
+                            </Seekable>
+                          </li>
                         ))}
-                        {groupedMistakes.length > 6 && (
-                          <button
-                            type="button"
-                            onClick={() => setShowAllMistakes((s) => !s)}
-                            style={{
-                              background: 'none',
-                              border: '1px solid var(--border-subtle)',
-                              borderRadius: '8px',
-                              padding: '6px 12px',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              color: 'var(--accent)',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            {showAllMistakes ? 'Show less' : `Show all ${groupedMistakes.length}`}
-                          </button>
-                        )}
-                      </div>
+                      </ul>
+                      {groupedMistakes.length > 6 && (
+                        <button type="button" className="btn-quiet" onClick={() => setShowAllMistakes((v) => !v)} style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                          {showAllMistakes ? 'Show less' : `Show all ${groupedMistakes.length}`}
+                        </button>
+                      )}
                       {/* AI suggested rewrites for the flagged speech moments
                           above (filler words / repetitions only). */}
                       {fusionReport.rewrites?.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
                           {displayedMistakes.map((item, idx) => {
                             const rewrite = rewriteFor(fusionReport.rewrites, item.raw);
                             return rewrite ? <RewriteCallout key={`rewrite-${idx}`} rewrite={rewrite} /> : null;
@@ -966,206 +825,42 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                   const groupedCorrelations = groupFeedbackItems(fusionReport.speech_gesture_correlation);
                   const displayedCorrelations = showAllCorrelations ? groupedCorrelations : groupedCorrelations.slice(0, 6);
                   return (
-                    <div style={{
-                      marginTop: '14px',
-                      paddingTop: '14px',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.15)'
-                    }}>
-                      <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                    <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                         Gesture ↔ Speech Correlation ({groupedCorrelations.length} {groupedCorrelations.length === 1 ? 'group' : 'groups'})
                       </span>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+                      <ul className="note-list">
                         {displayedCorrelations.map((c, i) => (
-                          <Seekable key={i} t={c.timestamp} as="div" style={{
-                            background: 'var(--bg-subtle)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: '8px',
-                            padding: '6px 12px',
-                            fontSize: '0.8rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            color: 'var(--text-primary)',
-                            transition: 'background 0.15s ease'
-                          }}>
-                            <span style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              flexShrink: 0,
-                              background: c.events?.includes('fluent') ? '#15803d' : (c.severity === 'medium' ? '#b45309' : '#1d4ed8')
-                            }} />
-                            <span>{c.description}</span>
-                            {c.count > 1 && (
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: '10px',
-                                background: 'rgba(0, 0, 0, 0.06)',
-                                color: 'var(--text-secondary)'
-                              }}>
-                                x{c.count}
-                              </span>
-                            )}
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{c.timeLabel}</span>
-                          </Seekable>
+                          <li key={i}>
+                            <Seekable t={c.timestamp} as="div" className="note-row">
+                              <span className="timecode">{c.timeLabel}</span>
+                              <span className="dot" style={{ background: c.events?.includes('fluent') ? 'var(--good)' : (c.severity === 'medium' ? 'var(--warn)' : 'var(--text-muted)') }} />
+                              <span style={{ flex: 1, minWidth: 0 }}>{c.description}</span>
+                              {c.count > 1 && <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>x{c.count}</span>}
+                            </Seekable>
+                          </li>
                         ))}
-                        {groupedCorrelations.length > 6 && (
-                          <button
-                            type="button"
-                            onClick={() => setShowAllCorrelations((s) => !s)}
-                            style={{
-                              background: 'none',
-                              border: '1px solid var(--border-subtle)',
-                              borderRadius: '8px',
-                              padding: '6px 12px',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              color: 'var(--accent)',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            {showAllCorrelations ? 'Show less' : `Show all ${groupedCorrelations.length}`}
-                          </button>
-                        )}
-                      </div>
+                      </ul>
+                      {groupedCorrelations.length > 6 && (
+                        <button type="button" className="btn-quiet" onClick={() => setShowAllCorrelations((v) => !v)} style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                          {showAllCorrelations ? 'Show less' : `Show all ${groupedCorrelations.length}`}
+                        </button>
+                      )}
                     </div>
                   );
                 })()}
                 </div>
-              </div>
+              </section>
             )}
 
-            {/* Retention notice — media gone, analytics preserved */}
-            {mediaDeleted && (
-              <div style={{
-                background: 'var(--bg-subtle)',
-                border: '1px dashed var(--border-subtle)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '14px 18px',
-                marginBottom: '24px',
-                fontSize: '0.85rem',
-                color: 'var(--text-secondary)',
-              }} role="status">
-                <strong style={{ color: 'var(--text-primary)' }}>Media removed after the 30-day retention period.</strong>{' '}
-                The video, audio and frame previews for this session were deleted. Your transcript,
-                scores, report and progress history are preserved.
-              </div>
+            {/* Vocal tension: informational, never part of the index. */}
+            <VocalTensionCard stress={fusionReport.stress_analysis} />
+              </>
             )}
 
             {/* Processed Audio & Frame Cards */}
             {isProcessedOrAnalyzed && (
-              <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                <div className="metrics-grid" style={{ display: 'grid', gridTemplateColumns: hasAudio ? '1fr 1fr' : '1fr', gap: '16px' }}>
-                  {/* Audio Card — only when the extracted audio still exists */}
-                  {hasAudio && (
-                  <div style={{
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '20px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <div style={{ background: 'var(--accent-light)', padding: '8px', borderRadius: '8px', color: 'var(--accent)' }}>
-                        <Music size={20} />
-                      </div>
-                      <div>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>Audio Track Extracted</h4>
-                        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Whisper Compliant • 16kHz Mono</p>
-                      </div>
-                    </div>
-
-                    <div style={{ background: '#ffffff', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-                      <audio controls style={{ width: '100%', height: '36px' }} src={`/data/${statusData.audio_path}`} />
-                    </div>
-                  </div>
-                  )}
-                  {/* Frames Card — stats kept after media deletion; thumbnails hidden */}
-                  {!mediaDeleted && (
-                  <div style={{
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '20px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <div style={{ background: 'var(--accent-light)', padding: '8px', borderRadius: '8px', color: 'var(--accent)' }}>
-                        <ImageIcon size={20} />
-                      </div>
-                      <div>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>Video Frames Extracted</h4>
-                        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>1 FPS Sampling • Posture Analysis</p>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                      <p>• Total Frames Extracted: <strong style={{ color: 'var(--accent)' }}>{statusData.frame_count || 0} frames</strong></p>
-                      <p>• Output Quality: JPEG format</p>
-                    </div>
-                  </div>
-                  )}
-                </div>
-
-                {/* Frame Thumbnails Grid */}
-                {frameList.length > 0 && (
-                  <div style={{
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '18px'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-                      <h4 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px', margin: 0 }}>
-                        <Film size={16} color="var(--accent)" />
-                        <span>Extracted Frame Previews ({displayedCount} of {totalFrames} frames)</span>
-                      </h4>
-                      {totalFrames > 12 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllFrames(!showAllFrames)}
-                          style={{
-                            background: showAllFrames ? 'var(--accent)' : 'rgba(29, 78, 216, 0.08)',
-                            color: showAllFrames ? '#ffffff' : 'var(--accent)',
-                            border: '1px solid var(--accent)',
-                            borderRadius: '6px',
-                            padding: '4px 12px',
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                        >
-                          {showAllFrames ? `Show Preview (12 Frames)` : `View All ${totalFrames} Frames`}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="frames-grid" style={{ maxHeight: showAllFrames ? '480px' : 'none', overflowY: showAllFrames ? 'auto' : 'visible', paddingRight: showAllFrames ? '6px' : '0' }}>
-                      {frameList.map((src, idx) => (
-                        <div
-                          key={idx}
-                          className="frame-thumb"
-                          onClick={() => setSelectedFrameSrc(src)}
-                          title={`Click to enlarge frame #${idx + 1}`}
-                          style={{ cursor: 'pointer' }}
-                        >
-                          <img
-                            src={src}
-                            alt={`Frame ${idx + 1}`}
-                            loading="lazy"
-                            onError={(e) => { e.target.style.display = 'none'; }}
-                          />
-                          <span className="frame-badge">#{String(idx + 1).padStart(4, '0')}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
                 {/* Lightbox Modal for Enlarged Frame */}
                 {selectedFrameSrc && (
                   <div
@@ -1196,7 +891,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         borderRadius: '12px',
                         overflow: 'hidden',
                         boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
-                        border: '1px solid #334155'
+                        border: '1px solid #16181c'
                       }}
                     >
                       <button
@@ -1221,7 +916,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                           zIndex: 10
                         }}
                       >
-                        ✕
+                        <X size={16} strokeWidth={1.5} />
                       </button>
                       <img
                         src={selectedFrameSrc}
@@ -1237,36 +932,16 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                   </div>
                 )}
 
-                {/* SESSION TIMELINE OVERVIEW */}
-                {speechAnalysis && visualAnalysis && (
-                  <div className="print-break-avoid">
-                    <TimelineWithSeek
-                      speechAnalysis={speechAnalysis}
-                      visualAnalysis={visualAnalysis}
-                      fusionReport={fusionReport}
-                    />
-                  </div>
-                )}
 
                 {/* SPEECH ANALYSIS DASHBOARD RESULTS */}
                 {speechAnalysis && (
-                  <div style={{
-                    borderTop: '2px dashed #e2e8f0',
-                    paddingTop: '28px',
-                    marginTop: '8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '20px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Sparkles size={20} color="var(--accent)" />
-                        <span>Speech Analysis Insights</span>
-                      </h3>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <section aria-labelledby="speech-heading" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <h2 id="speech-heading" className="section-title">Speech</h2>
+                      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
                         {speechAnalysis.average_transcription_confidence !== undefined && speechAnalysis.average_transcription_confidence !== null && (
-                          <span className="badge-pill" style={{ background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', fontSize: '0.75rem', fontWeight: 600 }}>
-                            STT Conf: {(speechAnalysis.average_transcription_confidence * 100).toFixed(1)}%
+                          <span className="num" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, color: 'var(--text-muted)' }}>
+                            Transcript confidence {(speechAnalysis.average_transcription_confidence * 100).toFixed(1)}%
                             <MetricInfoTip
                               title="STT confidence"
                               formula="mean of Whisper's per-word probabilities"
@@ -1276,24 +951,18 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             </MetricInfoTip>
                           </span>
                         )}
-                        <span className="badge-hero">{`Whisper ${speechAnalysis.whisper_model || 'base'} STT`}</span>
+                        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{`Whisper ${speechAnalysis.whisper_model || 'base'}`}</span>
                       </div>
                     </div>
 
                     {/* Transcript Card */}
-                    <div style={{
-                      background: '#ffffff',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-lg)',
-                      padding: '20px'
-                    }}>
+                    <div className="metric-card">
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: 6 }}>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <MessageSquare size={18} color="var(--accent)" />
-                          <span>Speech Transcript</span>
-                        </h4>
-                        <span className="badge-pill">
-                          {speechAnalysis.wpm_data?.total_words || 0} Total Words
+                        <h3 className="metric-title">
+                          <span>Transcript</span>
+                        </h3>
+                        <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                          {speechAnalysis.wpm_data?.total_words || 0} words
                         </span>
                       </div>
 
@@ -1303,15 +972,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                     {/* Metrics Grid: Filler Words, WPM, Long Pauses, Repetitions */}
                     <div className="metrics-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                       {/* Filler Words Card */}
-                      <div style={{
-                        background: '#ffffff',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-lg)',
-                        padding: '20px'
-                      }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <AlertOctagon size={18} color="#b45309" />
+                          <h3 className="metric-title">
                             <span>Filler Words</span>
                             <MetricInfoTip
                               title="Filler words"
@@ -1320,8 +983,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Filler words detected using context so normal grammatical uses are not flagged.
                             </MetricInfoTip>
-                          </h4>
-                          <span className="badge-pill" style={{ background: speechAnalysis.filler_word_count > 0 ? '#fffbeb' : '#ecfdf5', color: speechAnalysis.filler_word_count > 0 ? '#b45309' : '#0f766e' }}>
+                          </h3>
+                          <span className="num metric-count">
                             {speechAnalysis.filler_word_count} Detected
                           </span>
                         </div>
@@ -1333,16 +996,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         ) : speechAnalysis.filler_words && speechAnalysis.filler_words.length > 0 ? (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', maxHeight: '140px', overflowY: 'auto' }}>
                             {speechAnalysis.filler_words.map((item, idx) => (
-                              <Seekable key={idx} t={item.timestamp} style={{
-                                background: '#fef3c7',
-                                color: '#92400e',
-                                border: '1px solid #fde68a',
-                                padding: '4px 10px',
-                                borderRadius: 'var(--radius-sm)',
-                                fontSize: '0.78rem',
-                                fontWeight: 600
-                              }}>
-                                "{item.word}" @ {item.timestamp}s
+                              <Seekable key={idx} t={item.timestamp} className="tag-row">
+                                <span className="timecode">{formatTimeMSS(item.timestamp)}</span>
+                                “{item.word}”
                               </Seekable>
                             ))}
                           </div>
@@ -1355,15 +1011,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                       </div>
 
                       {/* Speaking Speed WPM Card */}
-                      <div style={{
-                        background: '#ffffff',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-lg)',
-                        padding: '20px'
-                      }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Gauge size={18} color="var(--accent)" />
+                          <h3 className="metric-title">
                             <span>Speaking Speed (WPM)</span>
                             <MetricInfoTip
                               title="Speaking speed (WPM)"
@@ -1372,8 +1022,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Words per minute of actual speaking time, excluding long silent pauses.
                             </MetricInfoTip>
-                          </h4>
-                          <strong style={{ fontSize: '1.1rem', color: 'var(--accent)' }}>
+                          </h3>
+                          <strong className="num metric-figure">
                             {speechAnalysis.wpm_data?.overall_wpm || 0} WPM
                           </strong>
                         </div>
@@ -1385,7 +1035,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         {/* Windowed WPM Timeline Bars */}
                         {speechAnalysis.wpm_data?.windowed_wpm && speechAnalysis.wpm_data.windowed_wpm.length > 0 && (
                           <div>
-                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', fontWeight: 700, textTransform: 'uppercase' }}>
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', fontWeight: 600 }}>
                               Rolling {speechAnalysis.wpm_window_seconds ?? 15}s WPM Pacing
                             </span>
                             <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
@@ -1399,7 +1049,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                                   textAlign: 'center',
                                   flexShrink: 0
                                 }}>
-                                  <div style={{ fontWeight: 700, color: win.wpm >= 110 && win.wpm <= 160 ? '#059669' : (win.wpm > 0 ? '#d97706' : 'var(--text-muted)') }}>{win.wpm}</div>
+                                  <div className="num" style={{ fontWeight: 500, color: win.wpm >= 110 && win.wpm <= 160 ? 'var(--text-primary)' : (win.wpm > 0 ? 'var(--warn)' : 'var(--text-muted)') }}>{win.wpm}</div>
                                   <div style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>{win.window_start}s-{win.window_end}s</div>
                                 </div>
                               ))}
@@ -1409,15 +1059,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                       </div>
 
                       {/* Long Pauses Card */}
-                      <div style={{
-                        background: '#ffffff',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-lg)',
-                        padding: '20px'
-                      }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Clock size={18} color="#1d4ed8" />
+                          <h3 className="metric-title">
                             <span>Long Pauses</span>
                             <MetricInfoTip
                               title="Long pauses"
@@ -1426,8 +1070,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Silence between consecutive words that meets or exceeds the pause threshold.
                             </MetricInfoTip>
-                          </h4>
-                          <span className="badge-pill">
+                          </h3>
+                          <span className="num metric-count">
                             {speechAnalysis.long_pauses?.length || 0} Pauses
                           </span>
                         </div>
@@ -1435,18 +1079,10 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         {speechAnalysis.long_pauses && speechAnalysis.long_pauses.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
                             {speechAnalysis.long_pauses.map((pause, idx) => (
-                              <Seekable key={idx} t={pause.start_time} as="div" style={{
-                                background: '#eff6ff',
-                                border: '1px solid #bfdbfe',
-                                color: '#1e3a8a',
-                                padding: '6px 12px',
-                                borderRadius: 'var(--radius-sm)',
-                                fontSize: '0.8rem',
-                                display: 'flex',
-                                justifyContent: 'space-between'
-                              }}>
-                                <span>Gap: {pause.start_time}s ➔ {pause.end_time}s</span>
-                                <strong>{pause.duration}s pause</strong>
+                              <Seekable key={idx} t={pause.start_time} as="div" className="note-row">
+                                <span className="timecode">{formatTimeMSS(pause.start_time)}</span>
+                                <span style={{ flex: 1 }}>Silent until {formatTimeMSS(pause.end_time)}</span>
+                                <span className="num" style={{ color: 'var(--text-secondary)' }}>{pause.duration}s pause</span>
                               </Seekable>
                             ))}
                           </div>
@@ -1458,15 +1094,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                       </div>
 
                       {/* Repetitions Card */}
-                      <div style={{
-                        background: '#ffffff',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-lg)',
-                        padding: '20px'
-                      }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Repeat size={18} color="#1d4ed8" />
+                          <h3 className="metric-title">
                             <span>Repetitions</span>
                             <MetricInfoTip
                               title="Repetitions"
@@ -1475,8 +1105,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Repeated words or phrases spoken again within a ten-second window.
                             </MetricInfoTip>
-                          </h4>
-                          <span className="badge-pill">
+                          </h3>
+                          <span className="num metric-count">
                             {speechAnalysis.repetitions?.length || 0} Detected
                           </span>
                         </div>
@@ -1484,18 +1114,10 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         {speechAnalysis.repetitions && speechAnalysis.repetitions.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
                             {speechAnalysis.repetitions.map((rep, idx) => (
-                              <Seekable key={idx} t={rep.timestamp} as="div" style={{
-                                background: '#eff6ff',
-                                border: '1px solid #bfdbfe',
-                                color: '#1e3a8a',
-                                padding: '6px 12px',
-                                borderRadius: 'var(--radius-sm)',
-                                fontSize: '0.8rem',
-                                display: 'flex',
-                                justifyContent: 'space-between'
-                              }}>
-                                <span>"{rep.phrase}"</span>
-                                <span>@{rep.timestamp}s ({rep.count}x)</span>
+                              <Seekable key={idx} t={rep.timestamp} as="div" className="note-row">
+                                <span className="timecode">{formatTimeMSS(rep.timestamp)}</span>
+                                <span style={{ flex: 1, minWidth: 0 }}>"{rep.phrase}"</span>
+                                <span className="num" style={{ color: 'var(--text-secondary)' }}>{rep.count}x</span>
                               </Seekable>
                             ))}
                           </div>
@@ -1506,25 +1128,15 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </section>
                 )}
 
                 {/* VISUAL ANALYSIS DASHBOARD RESULTS */}
                 {visualAnalysis && (
-                  <div style={{
-                    borderTop: '2px dashed #e2e8f0',
-                    paddingTop: '28px',
-                    marginTop: '8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '20px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <ImageIcon size={20} color="#0369a1" />
-                        <span>Visual Analysis Insights</span>
-                      </h3>
-                      <span className="badge-pill" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                  <section aria-labelledby="visual-heading" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <h2 id="visual-heading" className="section-title">Body language</h2>
+                      <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                         {visualAnalysis.face_sampling_fps != null || visualAnalysis.body_sampling_fps != null
                           ? `Sampled: ${visualAnalysis.face_sampling_fps ?? '?'} FPS face · ${visualAnalysis.body_sampling_fps ?? '?'} FPS body`
                           : 'MediaPipe 2.5 FPS Face & 1 FPS Body'}
@@ -1533,9 +1145,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
                     <div className="metrics-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                       {/* Eye Contact Card */}
-                      <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <h3 className="metric-title">
                             Eye Contact Rate
                             <MetricInfoTip
                               title="Eye contact rate"
@@ -1544,8 +1156,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Share of face-visible frames where you looked at the camera.
                             </MetricInfoTip>
-                          </h4>
-                          <strong style={{ fontSize: '1.1rem', color: '#0369a1' }}>
+                          </h3>
+                          <strong className="num metric-figure">
                             {visualAnalysis.eye_contact?.eye_contact_percentage}%
                           </strong>
                         </div>
@@ -1566,13 +1178,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               : '— (No face-detection confidence recorded)'}
                           </span>
                         </p>
-                        <MetricBar value={visualAnalysis.eye_contact?.eye_contact_percentage} color="#0369a1" />
+                        <MetricBar value={visualAnalysis.eye_contact?.eye_contact_percentage} />
                       </div>
 
                       {/* Posture Card */}
-                      <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <h3 className="metric-title">
                             Posture Score
                             <MetricInfoTip
                               title="Posture score"
@@ -1581,8 +1193,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Share of body frames classified as upright.
                             </MetricInfoTip>
-                          </h4>
-                          <strong style={{ fontSize: '1.1rem', color: '#15803d' }}>
+                          </h3>
+                          <strong className="num metric-figure">
                             {visualAnalysis.posture?.total_frames_analyzed
                               ? `${visualAnalysis.posture.posture_score}%`
                               : 'Insufficient data'}
@@ -1603,13 +1215,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             No body pose was detectable in any sampled frame — posture could not be measured.
                           </p>
                         )}
-                        <MetricBar value={visualAnalysis.posture?.total_frames_analyzed ? visualAnalysis.posture.posture_score : 0} color="#15803d" />
+                        <MetricBar value={visualAnalysis.posture?.total_frames_analyzed ? visualAnalysis.posture.posture_score : 0} />
                       </div>
 
                       {/* Gesture Usage Card */}
-                      <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <h3 className="metric-title">
                             Hand Gestures
                             <MetricInfoTip
                               title="Active hand share"
@@ -1618,8 +1230,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Share of frames with at least one hand detected.
                             </MetricInfoTip>
-                          </h4>
-                          <span className="badge-pill" style={{ textTransform: 'capitalize' }}>
+                          </h3>
+                          <span className="metric-figure" style={{ fontSize: 15, textTransform: 'capitalize' }}>
                             {visualAnalysis.gesture?.gesture_usage_classification?.replace('_', ' ')}
                           </span>
                         </div>
@@ -1633,16 +1245,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                               : '— (No hand-detection confidence recorded)'}
                           </span>
                         </p>
-                        <MetricBar
-                          value={visualAnalysis.gesture?.active_hand_percentage}
-                          color={visualAnalysis.gesture?.gesture_usage_classification === 'average' ? '#15803d' : '#b45309'}
-                        />
+                        <MetricBar value={visualAnalysis.gesture?.active_hand_percentage} />
                       </div>
 
                       {/* Head Stability Card (share of frames WITHOUT rapid head movement) */}
-                      <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
+                      <div className="metric-card">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                          <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <h3 className="metric-title">
                             Head Stability
                             <MetricInfoTip
                               title="Head stability"
@@ -1651,13 +1260,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                             >
                               Share of landmark samples below the rapid-movement threshold.
                             </MetricInfoTip>
-                          </h4>
+                          </h3>
                           {visualAnalysis.head_movement?.head_movement_score != null ? (
-                            <strong style={{ fontSize: '1.1rem', color: '#1d4ed8' }}>
+                            <strong className="num metric-figure">
                               {visualAnalysis.head_movement.head_movement_score}%
                             </strong>
                           ) : (
-                            <span className="badge-pill" style={{ background: '#f1f5f9', color: '#64748b', border: '1px solid #e2e8f0' }}>
+                            <span className="metric-count">
                               Unavailable
                             </span>
                           )}
@@ -1685,7 +1294,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                                 return 'Measurement provenance not recorded for this session (legacy analysis).';
                               })()}.
                             </p>
-                            <MetricBar value={visualAnalysis.head_movement?.head_movement_score} color="#1d4ed8" />
+                            <MetricBar value={visualAnalysis.head_movement?.head_movement_score} />
                           </>
                         ) : (
                           <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>
@@ -1694,14 +1303,79 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                         )}
                       </div>
                     </div>
+                  </section>
+                )}
+                {(hasAudio || !mediaDeleted) && (
+                  <section aria-labelledby="media-heading" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <h2 id="media-heading" className="section-title">Source media</h2>
+                <div className="metrics-grid" style={{ display: 'grid', gridTemplateColumns: hasAudio ? '1fr 1fr' : '1fr', gap: '16px' }}>
+                  {/* Audio Card — only when the extracted audio still exists */}
+                  {hasAudio && (
+                  <div className="metric-card">
+                    <h3 className="metric-title">Audio track</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '2px 0 12px' }}>Mono, 16 kHz, as sent to Whisper</p>
+                    <audio controls style={{ width: '100%', height: 36 }} src={`/data/${statusData.audio_path}`} />
                   </div>
+                  )}
+                  {/* Frames Card — stats kept after media deletion; thumbnails hidden */}
+                  {!mediaDeleted && (
+                  <div className="metric-card">
+                    <h3 className="metric-title">Video Frames Extracted</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '2px 0 12px' }}>Sampled for posture and gestures</p>
+                    <p className="num metric-figure">{statusData.frame_count || 0} frames</p>
+                  </div>
+                  )}
+                </div>
+
+                {/* Frame Thumbnails Grid */}
+                {frameList.length > 0 && (
+                  <div className="metric-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                      <h3 className="metric-title">
+                        Frame previews <span className="num" style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{displayedCount} of {totalFrames}</span>
+                      </h3>
+                      {totalFrames > 12 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllFrames(!showAllFrames)}
+                          className="btn-quiet"
+                        >
+                          {showAllFrames ? 'Show first 12' : `Show all ${totalFrames}`}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="frames-grid" style={{ maxHeight: showAllFrames ? '480px' : 'none', overflowY: showAllFrames ? 'auto' : 'visible', paddingRight: showAllFrames ? '6px' : '0' }}>
+                      {frameList.map((src, idx) => (
+                        <div
+                          key={idx}
+                          className="frame-thumb"
+                          onClick={() => setSelectedFrameSrc(src)}
+                          title={`Click to enlarge frame #${idx + 1}`}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <img
+                            src={src}
+                            alt={`Frame ${idx + 1}`}
+                            loading="lazy"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                          <span className="frame-badge">#{String(idx + 1).padStart(4, '0')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                  </section>
                 )}
               </div>
             )}
+              </div>
+            </div>
           </div>
         )}
         </ReportVideoProvider>
-      </div>
     </div>
   );
 }

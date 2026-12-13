@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  GitCompare, TrendingUp, TrendingDown, Minus, X, Crosshair, CheckCircle2, ArrowRight, AlertTriangle,
+  TrendingUp, TrendingDown, Minus, X, Crosshair, CheckCircle2, ArrowRight, AlertTriangle,
 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
@@ -14,35 +14,14 @@ import { apiFetch } from '../api/client';
  */
 
 function DirectionChip({ direction }) {
-  if (direction === 'improved') {
-    return (
-      <span style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0',
-        borderRadius: 999, padding: '2px 10px', fontSize: '0.72rem', fontWeight: 700,
-      }}>
-        <TrendingUp size={12} /> improved
-      </span>
-    );
-  }
-  if (direction === 'regressed') {
-    return (
-      <span style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca',
-        borderRadius: 999, padding: '2px 10px', fontSize: '0.72rem', fontWeight: 700,
-      }}>
-        <TrendingDown size={12} /> regressed
-      </span>
-    );
-  }
+  const meta = {
+    improved: { color: 'var(--good)', Icon: TrendingUp, label: 'improved' },
+    regressed: { color: 'var(--bad)', Icon: TrendingDown, label: 'regressed' },
+  }[direction] || { color: 'var(--text-muted)', Icon: Minus, label: 'same' };
+  const { Icon } = meta;
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 4,
-      background: '#f1f5f9', color: '#64748b', border: '1px solid #e2e8f0',
-      borderRadius: 999, padding: '2px 10px', fontSize: '0.72rem', fontWeight: 700,
-    }}>
-      <Minus size={12} /> same
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, color: meta.color }}>
+      <Icon size={14} strokeWidth={1.5} /> {meta.label}
     </span>
   );
 }
@@ -83,10 +62,9 @@ export function SessionCompare({ olderId, newerId, onOpenSession, onClose }) {
 
   if (loading) {
     return (
-      <div className="pro-card animate-fade-in" style={{ marginBottom: 24 }}>
-        <div className="pro-card-body" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-          <GitCompare size={22} style={{ marginBottom: 8 }} />
-          <p style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Building comparison…</p>
+      <div className="panel animate-fade-in" style={{ marginTop: 40 }}>
+        <div className="pro-card-body" style={{ color: 'var(--text-secondary)' }}>
+          <p>Building comparison…</p>
         </div>
       </div>
     );
@@ -94,10 +72,10 @@ export function SessionCompare({ olderId, newerId, onOpenSession, onClose }) {
 
   if (error) {
     return (
-      <div className="pro-card animate-fade-in" style={{ marginBottom: 24 }}>
+      <div className="panel animate-fade-in" style={{ marginTop: 40 }}>
         <div className="pro-card-body">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#dc2626', fontWeight: 700, marginBottom: 6 }}>
-            <AlertTriangle size={18} /> Comparison unavailable
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--bad)', fontWeight: 500, marginBottom: 4 }}>
+            <AlertTriangle size={16} strokeWidth={1.5} /> Comparison unavailable
           </div>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: 12 }}>{error}</p>
           {onClose && <button className="btn-light" onClick={onClose}>Close</button>}
@@ -109,116 +87,106 @@ export function SessionCompare({ olderId, newerId, onOpenSession, onClose }) {
   if (!data) return null;
 
   const { older, newer, score_delta, score_direction, deltas, focus_goal_progress } = data;
-  const dirColor = score_direction === 'improved' ? '#059669' : score_direction === 'regressed' ? '#dc2626' : '#64748b';
+  const dirColor = score_direction === 'improved' ? 'var(--good)' : score_direction === 'regressed' ? 'var(--bad)' : 'var(--text-muted)';
+
+  const ScoreButton = ({ session, label, strong }) => (
+    <button
+      type="button"
+      onClick={() => onOpenSession && onOpenSession(session.session_id)}
+      className="compare-score"
+      title="Open this report"
+    >
+      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{label}</span>
+      <span className="num" style={{ fontSize: 40, lineHeight: 1.1, fontWeight: 500, color: strong ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+        {Math.round(session.smartspeak_index ?? 0)}
+      </span>
+      <span style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {session.original_filename}
+      </span>
+    </button>
+  );
 
   return (
-    <div className="pro-card animate-fade-in print-break-avoid" style={{ marginBottom: 24 }}>
-      <div className="pro-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <GitCompare size={18} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Session Comparison</h3>
+    <div className="animate-fade-in print-break-avoid">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Session Comparison</h1>
+          <p className="page-sub">How the newer take moved against the older one, metric by metric.</p>
         </div>
         {onClose && (
-          <button className="btn-light no-print" onClick={onClose} aria-label="Close comparison">
-            <X size={15} /> Close
-          </button>
+          <div className="page-actions">
+            <button className="btn-light no-print" onClick={onClose} aria-label="Close comparison" style={{ height: 40 }}>
+              <X size={16} strokeWidth={1.5} /> Close
+            </button>
+          </div>
         )}
       </div>
 
-      <div className="pro-card-body">
-        {/* Score delta front and center */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, flexWrap: 'wrap',
-          background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%)',
-          borderRadius: 'var(--radius-lg)', padding: '20px 24px', color: '#fff', marginBottom: 18,
-        }}>
-          <button
-            type="button"
-            onClick={() => onOpenSession && onOpenSession(older.session_id)}
-            style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 10, padding: '8px 14px', color: '#e2e8f0', cursor: 'pointer', textAlign: 'center' }}
-            title="Open this report"
-          >
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1.1 }}>{Math.round(older.smartspeak_index ?? 0)}</div>
-            <div style={{ fontSize: '0.68rem', opacity: 0.75, maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {older.original_filename}
-            </div>
-          </button>
-
+      <section className="panel" style={{ marginBottom: 24 }}>
+        <div className="compare-hero">
+          <ScoreButton session={older} label="Older take" />
           <div style={{ textAlign: 'center' }}>
-            <ArrowRight size={22} color="#60a5fa" />
-            <div style={{
-              fontSize: '1.5rem', fontWeight: 800, color: score_direction === 'same' ? '#cbd5e1' : dirColor === '#059669' ? '#6ee7b7' : '#fca5a5',
-            }}>
+            <ArrowRight size={20} strokeWidth={1.5} color="var(--text-muted)" />
+            <div className="num" style={{ fontSize: 24, fontWeight: 500, color: dirColor }}>
               {score_delta > 0 ? '+' : ''}{score_delta}
             </div>
-            <div style={{
-              fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-              color: score_direction === 'improved' ? '#6ee7b7' : score_direction === 'regressed' ? '#fca5a5' : '#cbd5e1',
-            }}>
+            <div style={{ fontSize: 13, color: dirColor }}>
               {score_direction}
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenSession && onOpenSession(newer.session_id)}
-            style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 10, padding: '8px 14px', color: '#e2e8f0', cursor: 'pointer', textAlign: 'center' }}
-            title="Open this report"
-          >
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1.1 }}>{Math.round(newer.smartspeak_index ?? 0)}</div>
-            <div style={{ fontSize: '0.68rem', opacity: 0.75, maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {newer.original_filename}
-            </div>
-          </button>
+          <ScoreButton session={newer} label="Newer take" strong />
         </div>
 
         {/* Focus-goal progress between the two sessions */}
         {focus_goal_progress && (
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-            background: focus_goal_progress.improved ? '#ecfdf5' : '#fffbeb',
-            border: `1px solid ${focus_goal_progress.improved ? '#a7f3d0' : '#fde68a'}`,
-            borderRadius: 'var(--radius-md)', padding: '9px 14px', marginBottom: 14, fontSize: '0.85rem',
+            padding: '12px 24px', borderTop: '1px solid var(--border-subtle)', fontSize: 14,
+            color: 'var(--text-secondary)',
           }}>
             {focus_goal_progress.improved
-              ? <CheckCircle2 size={15} color="#059669" style={{ flexShrink: 0 }} />
-              : <Crosshair size={15} color="#d97706" style={{ flexShrink: 0 }} />}
-            <span style={{ color: '#065f46' }}>
-              <strong>Focus goal was {focus_goal_progress.goal_label.toLowerCase()}:</strong> {focus_goal_progress.summary}
+              ? <CheckCircle2 size={16} strokeWidth={1.5} color="var(--good)" style={{ flexShrink: 0 }} />
+              : <Crosshair size={16} strokeWidth={1.5} color="var(--warn)" style={{ flexShrink: 0 }} />}
+            <span>
+              <strong style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Focus goal was {focus_goal_progress.goal_label.toLowerCase()}:</strong> {focus_goal_progress.summary}
             </span>
           </div>
         )}
+      </section>
 
-        {/* Metric rows */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {deltas.map((d) => (
-            <div key={d.metric} style={{
-              display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-              background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)', padding: '10px 14px',
-            }}>
-              <strong style={{ fontSize: '0.88rem', color: 'var(--text-primary)', minWidth: 130 }}>{d.label}</strong>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-mono)', fontSize: '0.88rem' }}>
-                <span style={{ color: 'var(--text-muted)' }}>{fmtVal(d, 'older')}</span>
-                <ArrowRight size={13} color="#94a3b8" />
-                <span style={{
-                  fontWeight: 700,
-                  color: d.direction === 'improved' ? '#059669' : d.direction === 'regressed' ? '#dc2626' : 'var(--text-primary)',
-                }}>
-                  {fmtVal(d, 'newer')}
-                </span>
-              </span>
-              <DirectionChip direction={d.direction} />
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>{d.verdict}</span>
-            </div>
-          ))}
-          {deltas.length === 0 && (
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', padding: '8px 0' }}>
-              No comparable metrics — one of these sessions is missing analysis data.
-            </p>
-          )}
+      <section className="panel">
+        <div className="pro-card-header">
+          <h2 className="section-title">Metrics</h2>
         </div>
-      </div>
+        {deltas.length > 0 ? (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col" className="r">Before</th>
+                <th scope="col" className="r">After</th>
+                <th scope="col">Change</th>
+                <th scope="col">What it means</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deltas.map((d) => (
+                <tr key={d.metric}>
+                  <th scope="row">{d.label}</th>
+                  <td className="r num" style={{ color: 'var(--text-muted)' }}>{fmtVal(d, 'older')}</td>
+                  <td className="r num" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{fmtVal(d, 'newer')}</td>
+                  <td><DirectionChip direction={d.direction} /></td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{d.verdict}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', padding: 24 }}>
+            No comparable metrics — one of these sessions is missing analysis data.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

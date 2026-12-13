@@ -8,10 +8,10 @@ const GOAL_LABELS = {
 };
 
 const DIRECTION_STYLE = {
-  improved: { color: '#059669', Icon: TrendingUp },
-  regressed: { color: '#dc2626', Icon: TrendingDown },
-  same: { color: '#64748b', Icon: Minus },
-  unavailable: { color: '#94a3b8', Icon: Minus },
+  improved: { color: '#1d7348', Icon: TrendingUp },
+  regressed: { color: '#b3261e', Icon: TrendingDown },
+  same: { color: '#4a4f57', Icon: Minus },
+  unavailable: { color: '#6f7680', Icon: Minus },
 };
 
 function fmt(v, unit = '') {
@@ -61,14 +61,14 @@ export function ProfileProgress({ profileId }) {
   if (!profileId || failed || !summary || summary.session_count === 0) return null;
 
   const change = summary.change_vs_previous;
-  const changeColor = change == null ? 'var(--text-muted)' : change > 0.05 ? '#059669' : change < -0.05 ? '#dc2626' : 'var(--text-muted)';
+  const changeColor = change == null ? 'var(--text-muted)' : change > 0.05 ? '#1d7348' : change < -0.05 ? '#b3261e' : 'var(--text-muted)';
 
   return (
     <div className="pro-card animate-fade-in" style={{ marginTop: 24 }} data-testid="profile-progress">
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Activity size={17} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
             Progress — {summary.name}
           </h3>
         </div>
@@ -94,10 +94,10 @@ export function ProfileProgress({ profileId }) {
               flex: '1 1 120px', background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-md)', padding: '10px 12px', textAlign: 'center',
             }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                 {stat.label}
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: stat.color || 'var(--text-primary)', marginTop: 2 }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 600, color: stat.color || 'var(--text-primary)', marginTop: 2 }}>
                 {stat.value}
               </div>
             </div>
@@ -116,8 +116,8 @@ export function ProfileProgress({ profileId }) {
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   border: `1px solid ${color}44`, background: `${color}10`,
-                  borderRadius: 999, padding: '3px 10px',
-                  fontSize: '0.72rem', fontWeight: 700, color,
+                  borderRadius: 6, padding: '3px 10px',
+                  fontSize: '0.72rem', fontWeight: 600, color,
                 }}
               >
                 <Icon size={12} />
@@ -134,14 +134,14 @@ export function ProfileProgress({ profileId }) {
             display: 'flex', alignItems: 'center', gap: 8, marginTop: 14,
             fontSize: '0.8rem', color: 'var(--text-secondary)',
           }}>
-            <Target size={15} color="#d97706" />
+            <Target size={15} color="#9a5a06" />
             <span>
               Current focus: <strong>{GOAL_LABELS[summary.focus_goal] || summary.focus_goal}</strong>
               {summary.focus_goal_met === true && (
-                <span style={{ color: '#059669', fontWeight: 700 }}> — previous goal met <CheckCircle2 size={13} style={{ verticalAlign: '-2px' }} /></span>
+                <span style={{ color: '#1d7348', fontWeight: 600 }}> — previous goal met <CheckCircle2 size={13} style={{ verticalAlign: '-2px' }} /></span>
               )}
               {summary.focus_goal_met === false && (
-                <span style={{ color: '#d97706', fontWeight: 700 }}> — previous goal still in progress <CircleDashed size={13} style={{ verticalAlign: '-2px' }} /></span>
+                <span style={{ color: '#9a5a06', fontWeight: 600 }}> — previous goal still in progress <CircleDashed size={13} style={{ verticalAlign: '-2px' }} /></span>
               )}
             </span>
           </div>

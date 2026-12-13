@@ -1,5 +1,5 @@
 import React from 'react';
-import { Target, Crosshair, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 
 /**
  * ImprovementPlan — turns the report from descriptive to prescriptive.
@@ -71,8 +71,8 @@ function FocusGoalBanner({ previousGoal, plan }) {
   if (!action) {
     tone = 'good';
     status = (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#059669', fontWeight: 700 }}>
-        <CheckCircle2 size={14} />
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--good)' }}>
+        <CheckCircle2 size={16} strokeWidth={1.5} />
         {previousGoal === 'gestures' || previousGoal === 'wpm'
           ? 'now within the healthy range'
           : 'target met this session'}
@@ -82,26 +82,24 @@ function FocusGoalBanner({ previousGoal, plan }) {
     const gap = gapToTarget(previousGoal, action.current_value);
     tone = 'warn';
     status = (
-      <span style={{ color: '#b45309', fontWeight: 700 }}>
+      <span style={{ color: 'var(--warn)' }}>
         still {gap != null ? `~${Math.round(gap)}${previousGoal === 'wpm' ? ' WPM' : previousGoal === 'pauses' ? 's' : '%'}` : ''} away — keep working on it below
       </span>
     );
   }
 
   return (
-    <div className="animate-fade-in print-break-avoid" style={{
-      display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-      background: tone === 'good' ? '#ecfdf5' : '#fffbeb',
-      border: `1px solid ${tone === 'good' ? '#a7f3d0' : '#fde68a'}`,
-      borderRadius: 'var(--radius-md)',
-      padding: '10px 16px',
-      marginBottom: 12,
-      fontSize: '0.85rem',
-      color: '#065f46',
+    <div className="print-break-avoid" style={{
+      display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+      padding: '12px 20px',
+      borderBottom: '1px solid var(--border-subtle)',
+      background: 'var(--bg-surface-hover)',
+      fontSize: 14,
+      color: 'var(--text-secondary)',
     }}>
-      <Crosshair size={16} color={tone === 'good' ? '#059669' : '#d97706'} style={{ flexShrink: 0 }} />
+      <span className="dot" style={{ background: tone === 'good' ? 'var(--good)' : 'var(--warn)' }} />
       <span>
-        <strong>Last session's focus:</strong> {label} —{' '}
+        <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>Last session's focus:</span> {label} —{' '}
       </span>
       {status}
     </div>
@@ -115,67 +113,54 @@ export function ImprovementPlan({ fusionReport }) {
   if (!plan.length && !previousGoal) return null;
 
   return (
-    <div className="print-break-avoid" style={{ marginBottom: 24 }}>
+    <section className="panel print-break-avoid" aria-labelledby="plan-heading">
       <FocusGoalBanner previousGoal={previousGoal} plan={plan} />
 
       {plan.length > 0 && (
-        <div className="animate-fade-in" style={{
-          background: 'linear-gradient(135deg, #ffffff 0%, #faf7ff 100%)',
-          border: '1px solid var(--accent-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '20px 22px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <Target size={18} color="var(--accent)" />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>
-              Your improvement plan
-            </h3>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              ranked by impact on your score
-            </span>
+        <>
+          <div className="pro-card-header">
+            <div>
+              <h2 id="plan-heading" className="section-title">Your improvement plan</h2>
+              <p className="section-sub">Ranked by impact on your score</p>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+          <ol style={{ listStyle: 'none' }}>
             {plan.map((a, i) => (
-              <div key={a.metric} style={{
-                display: 'flex', gap: 12, alignItems: 'flex-start',
-                background: '#ffffff',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                padding: '12px 14px',
+              <li key={a.metric} style={{
+                display: 'grid', gridTemplateColumns: '24px minmax(0, 1fr) auto', gap: 16, alignItems: 'start',
+                padding: '16px 24px',
+                borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)',
               }}>
-                <div style={{
-                  width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
-                  background: i === 0 ? 'var(--accent)' : 'var(--accent-light)',
-                  color: i === 0 ? '#ffffff' : 'var(--accent)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 800, fontSize: '0.85rem',
+                <span className="num" style={{
+                  fontFamily: 'var(--font-mono)', fontSize: 13, lineHeight: '22px',
+                  color: i === 0 ? 'var(--accent)' : 'var(--text-muted)',
                 }}>
                   {i + 1}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                </span>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>{a.title}</strong>
-                    <span className="badge-pill" style={{ fontSize: '0.65rem', padding: '1px 8px' }}>
+                    <strong style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)' }}>{a.title}</strong>
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                       {LABELS[a.metric] || a.metric}
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.55, maxWidth: '68ch' }}>
                     {a.drill}
                   </p>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>now</div>
-                  <strong style={{ fontSize: '0.9rem', color: '#b45309' }}>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>now</div>
+                  <strong className="num" style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)' }}>
                     {fmtValue(a.metric, a.current_value)}
                   </strong>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </>
       )}
-    </div>
+    </section>
   );
 }
 

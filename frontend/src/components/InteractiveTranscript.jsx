@@ -120,8 +120,8 @@ export function InteractiveTranscript({ speechAnalysis }) {
     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 10, marginBottom: 0, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
       <MousePointerClick size={13} style={{ flexShrink: 0, marginTop: 2 }} />
       <span>
-        <span style={{ background: '#fef3c7', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid #f59e0b', color: '#92400e', fontWeight: 700 }}>amber</span>
-        {' '}= filler ·          <span style={{ background: 'var(--accent-light)', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid var(--accent)', color: 'var(--accent-contrast)', fontWeight: 700 }}>repetition</span>  = repetition · ⏸ = long pause
+        <span style={{ background: '#faf3e6', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid #9a5a06', color: '#9a5a06', fontWeight: 600 }}>amber</span>
+        {' '}= filler ·          <span style={{ background: 'var(--accent-light)', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid var(--accent)', color: 'var(--accent-contrast)', fontWeight: 600 }}>repetition</span>  = repetition · ⏸ = long pause
         {hasVideo ? ' — click any highlight to watch that moment' : ''}
       </span>
     </p>
@@ -160,12 +160,12 @@ export function InteractiveTranscript({ speechAnalysis }) {
           }}
           style={{
             ...(isFiller ? {
-              background: '#fef3c7', borderBottom: '2px solid #f59e0b', color: '#92400e',
-              fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+              background: '#faf3e6', borderBottom: '2px solid #9a5a06', color: '#9a5a06',
+              fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
             ...(isRep ? {
-              background: '#eff6ff', borderBottom: '2px solid #0d9488', color: '#1e3a8a',
-              fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+              background: '#eef2f7', borderBottom: '2px solid #1d7348', color: '#3f5f8a',
+              fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
           }}
         >
@@ -185,8 +185,8 @@ export function InteractiveTranscript({ speechAnalysis }) {
             onClick={() => handleSeek(pause.start_time, 'pause')}
             style={{
               display: 'inline-flex', alignItems: 'center', margin: '0 4px', padding: '0 8px',
-              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af',
-              borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, cursor: hasVideo ? 'pointer' : 'default',
+              background: '#eef2f7', border: '1px solid #cdd8e6', color: '#3f5f8a',
+              borderRadius: 6, fontSize: '0.72rem', fontWeight: 600, cursor: hasVideo ? 'pointer' : 'default',
               verticalAlign: 'middle', lineHeight: '20px',
             }}
           >
@@ -230,10 +230,10 @@ export function InteractiveTranscript({ speechAnalysis }) {
           onClick={() => handleSeek(t, sp.label)}
           title={hasVideo ? `"${sp.label}" — click to watch` : `"${sp.label}"`}
           style={{
-            background: sp.kind === 'filler' ? '#fef3c7' : '#eff6ff',
-            color: sp.kind === 'filler' ? '#92400e' : '#1e3a8a',
-            borderBottom: `2px solid ${sp.kind === 'filler' ? '#f59e0b' : '#0d9488'}`,
-            fontWeight: 700, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+            background: sp.kind === 'filler' ? '#faf3e6' : '#eef2f7',
+            color: sp.kind === 'filler' ? '#9a5a06' : '#3f5f8a',
+            borderBottom: `2px solid ${sp.kind === 'filler' ? '#9a5a06' : '#1d7348'}`,
+            fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
           }}
         >
           {transcript.slice(start, end)}

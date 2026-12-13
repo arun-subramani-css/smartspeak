@@ -1,32 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Info, Loader2, Trophy, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
-
-function scoreColor(v) {
-  if (v == null) return '#64748b';
-  if (v >= 70) return '#10b981';
-  if (v >= 40) return '#f59e0b';
-  return '#ef4444';
-}
 
 function ChangeCell({ value }) {
   if (value == null) {
     return <span style={{ color: 'var(--text-muted)' }} title="First comparable pair">–</span>;
   }
   if (Math.abs(value) < 0.05) {
-    return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-        <Minus size={12} /> steady
-      </span>
-    );
+    return <span style={{ color: 'var(--text-muted)' }}>steady</span>;
   }
   const up = value > 0;
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 3,
-      fontSize: '0.78rem', fontWeight: 700, color: up ? '#059669' : '#dc2626',
-    }}>
-      {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+    <span style={{ color: up ? 'var(--good)' : 'var(--bad)' }}>
       {up ? '+' : ''}{value.toFixed(1)}
     </span>
   );
@@ -67,113 +52,105 @@ export function Scoreboard() {
   const rows = board?.rows || [];
 
   return (
-    <div className="pro-card animate-fade-in" style={{ marginTop: 24 }} data-testid="scoreboard">
-      <div className="pro-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Trophy size={17} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-            Scoreboard
-          </h3>
-        </div>          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            ranked by the average score of each profile's last 3 reliable sessions
-          </span>
-      </div>
+    <div className="panel animate-fade-in" data-testid="scoreboard">
+      {failed && (
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', padding: 24 }}>
+          The scoreboard couldn't be loaded. Check that the SmartSpeak backend is running.
+        </p>
+      )}
 
-      <div className="pro-card-body" style={{ paddingTop: 16 }}>
-        {failed && (
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-            The scoreboard couldn't be loaded. Check that the backend is running.
-          </p>
-        )}
+      {!failed && !board && (
+        <p style={{ fontSize: 14, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8, padding: 24 }}>
+          <Loader2 size={16} strokeWidth={1.5} className="animate-spin" /> Loading scoreboard…
+        </p>
+      )}
 
-        {!failed && !board && (
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-            <Loader2 size={15} className="animate-spin" color="var(--accent)" /> Loading scoreboard…
-          </p>
-        )}
+      {board && rows.length === 0 && (
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', padding: '40px 24px' }}>
+          No profile qualifies yet — each profile needs at least {board.min_sessions} session{board.min_sessions === 1 ? '' : 's'} with
+          reliable visual analysis.
+        </p>
+      )}
 
-        {board && rows.length === 0 && (
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-            No profile qualifies yet — each profile needs at least {board.min_sessions} session{board.min_sessions === 1 ? '' : 's'} with
-            reliable visual analysis. Keep recording and practicing!
-          </p>
-        )}
-
-        {rows.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-              <thead>
-                <tr style={{ textAlign: 'left', color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <th style={{ padding: '6px 8px', width: 36 }}>#</th>
-                  <th style={{ padding: '6px 8px' }}>Profile</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Sessions</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Latest</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Best</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Last-3 avg</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right' }}>Vs previous</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <React.Fragment key={r.profile_id}>
-                    <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                      <td style={{ padding: '9px 8px', fontWeight: 800, color: r.rank === 1 ? '#d97706' : 'var(--text-secondary)' }}>
-                        {r.rank}
-                      </td>
-                      <td style={{ padding: '9px 8px', fontWeight: 700, color: 'var(--text-primary)' }}>{r.name}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', color: 'var(--text-secondary)' }}>{r.sessions_counted}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 800, color: scoreColor(r.latest) }}>
-                        {r.latest ?? '–'}
-                      </td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 700, color: scoreColor(r.best) }}>
-                        {r.best ?? '–'}
-                      </td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {r.last3_average ?? '–'}
-                      </td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right' }}>
-                        <ChangeCell value={r.change_vs_previous} />
+      {rows.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: 56 }}>Rank</th>
+                <th scope="col">Profile</th>
+                <th scope="col" style={{ width: '28%' }}>Last-3 avg</th>
+                <th scope="col" className="r">Latest</th>
+                <th scope="col" className="r">Best</th>
+                <th scope="col" className="r">Sessions</th>
+                <th scope="col" className="r">Vs previous</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <React.Fragment key={r.profile_id}>
+                  <tr>
+                    <td className="num" style={{ fontFamily: 'var(--font-mono)', color: r.rank === 1 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                      {r.rank}
+                    </td>
+                    <th scope="row">{r.name}</th>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span className="num" style={{ width: 40, fontWeight: 500, color: 'var(--text-primary)' }}>
+                          {r.last3_average ?? '–'}
+                        </span>
+                        <span aria-hidden="true" style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
+                          <span style={{
+                            display: 'block', height: '100%', borderRadius: 2,
+                            width: `${Math.max(0, Math.min(100, Number(r.last3_average) || 0))}%`,
+                            background: r.rank === 1 ? 'var(--accent)' : 'var(--text-muted)',
+                          }} />
+                        </span>
+                      </div>
+                    </td>
+                    <td className="r">{r.latest ?? '–'}</td>
+                    <td className="r">{r.best ?? '–'}</td>
+                    <td className="r" style={{ color: 'var(--text-secondary)' }}>{r.sessions_counted}</td>
+                    <td className="r"><ChangeCell value={r.change_vs_previous} /></td>
+                  </tr>
+                  {(r.sessions_excluded > 0 || r.pre_fix_sessions > 0) && (
+                    <tr>
+                      <td style={{ borderTop: 'none', paddingTop: 0 }} />
+                      <td colSpan={6} style={{ borderTop: 'none', paddingTop: 0 }}>
+                        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-muted)' }}>
+                          {r.sessions_excluded > 0 && (
+                            <span title="Sessions whose visual analysis couldn't be trusted (face detection failed or too many fallback frames) are left out of every number in this row."
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--warn)' }}>
+                              <Info size={14} strokeWidth={1.5} />
+                              {r.sessions_excluded} session{r.sessions_excluded === 1 ? '' : 's'} excluded (low reliability)
+                            </span>
+                          )}
+                          {r.pre_fix_sessions > 0 && (
+                            <span title="These sessions were analyzed before the head-movement accuracy fix; their scores are slightly less comparable."
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <Info size={14} strokeWidth={1.5} />
+                              {r.pre_fix_sessions} score{r.pre_fix_sessions === 1 ? '' : 's'} from before the head-movement fix
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                    {(r.sessions_excluded > 0 || r.pre_fix_sessions > 0) && (
-                      <tr style={{ borderTop: 'none' }}>
-                        <td />
-                        <td colSpan={6} style={{ padding: '0 8px 9px' }}>
-                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                            {r.sessions_excluded > 0 && (
-                              <span title="Sessions whose visual analysis couldn't be trusted (face detection failed or too many fallback frames) are left out of every number in this row."
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#b45309' }}>
-                                <Info size={11} />
-                                {r.sessions_excluded} session{r.sessions_excluded === 1 ? '' : 's'} excluded (low reliability)
-                              </span>
-                            )}
-                            {r.pre_fix_sessions > 0 && (
-                              <span title="These sessions were analyzed before the head-movement accuracy fix; their scores are slightly less comparable."
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                <Info size={11} />
-                                {r.pre_fix_sessions} score{r.pre_fix_sessions === 1 ? '' : 's'} from before the head-movement fix
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-        {board && rows.length > 0 && (
-          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 12, marginBottom: 0 }}>
-            Profiles need at least {board.min_sessions} reliably-analyzed session{board.min_sessions === 1 ? '' : 's'} to rank.
-            {' '}{board.profiles_below_minimum > 0
-              ? `${board.profiles_below_minimum} profile${board.profiles_below_minimum === 1 ? ' is' : 's are'} still below that threshold. `
-              : ''}The Unassigned profile is never ranked.
-          </p>
-        )}
-      </div>
+      {board && rows.length > 0 && (
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 24px', borderTop: '1px solid var(--border-subtle)' }}>
+          Profiles need at least {board.min_sessions} reliably-analyzed session{board.min_sessions === 1 ? '' : 's'} to rank.
+          {' '}{board.profiles_below_minimum > 0
+            ? `${board.profiles_below_minimum} profile${board.profiles_below_minimum === 1 ? ' is' : 's are'} still below that threshold. `
+            : ''}The Unassigned profile is never ranked.
+        </p>
+      )}
     </div>
   );
 }

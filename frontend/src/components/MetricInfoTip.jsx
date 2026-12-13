@@ -87,7 +87,7 @@ export function MetricInfoTip({ title, children, formula, limitation }) {
                   background: 'none',
                   border: 'none',
                   padding: '2px 0',
-                  color: '#93c5fd',
+                  color: '#cdd8e6',
                   fontSize: '0.7rem',
                   fontWeight: 600,
                   cursor: 'pointer',

@@ -174,7 +174,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
         <Smartphone size={26} />
       </div>
 
-      <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 6 }}>
+      <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>
         Practice with your phone
       </h3>
 
@@ -186,7 +186,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {phase === 'error' && (
         <>
-          <p style={{ fontSize: '0.88rem', color: '#dc2626', maxWidth: 460, margin: '0 auto 16px' }}>
+          <p style={{ fontSize: '0.88rem', color: '#b3261e', maxWidth: 460, margin: '0 auto 16px' }}>
             {errorMsg}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -201,8 +201,8 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {phase === 'no-lan' && (
         <>
-          <AlertTriangle size={30} color="#d97706" style={{ marginBottom: 10 }} />
-          <h4 style={{ fontSize: '0.98rem', fontWeight: 700, marginBottom: 6 }}>
+          <AlertTriangle size={30} color="#9a5a06" style={{ marginBottom: 10 }} />
+          <h4 style={{ fontSize: '0.98rem', fontWeight: 600, marginBottom: 6 }}>
             This computer isn't reachable from your phone
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
@@ -226,8 +226,8 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {(phase === 'expired' || phase === 'invalid') && (
         <>
-          <AlertTriangle size={30} color="#d97706" style={{ marginBottom: 10 }} />
-          <h4 style={{ fontSize: '0.98rem', fontWeight: 700, marginBottom: 6 }}>
+          <AlertTriangle size={30} color="#9a5a06" style={{ marginBottom: 10 }} />
+          <h4 style={{ fontSize: '0.98rem', fontWeight: 600, marginBottom: 6 }}>
             {phase === 'expired' ? 'This pairing code expired' : 'This pairing code is no longer valid'}
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
@@ -257,7 +257,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
             lineHeight: 0,
           }}>
-            <QRCodeSVG value={effectiveUrl} size={176} level="M" bgColor="#ffffff" fgColor="#0f172a" />
+            <QRCodeSVG value={effectiveUrl} size={176} level="M" bgColor="#ffffff" fgColor="#16181c" />
           </div>
 
           <p style={{
@@ -271,14 +271,14 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
           <p
             aria-live="polite"
             style={{
-              fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)',
+              fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)',
               display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center',
               minHeight: 24, marginBottom: 16,
             }}
           >
             {phase === 'waiting' && (
               <>
-                <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#f59e0b', display: 'inline-block' }} />
+                <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#9a5a06', display: 'inline-block' }} />
                 Waiting for your phone…
               </>
             )}
@@ -290,7 +290,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
             )}
             {phase === 'uploaded' && (
               <>
-                <CheckCircle2 size={16} color="#10b981" />
+                <CheckCircle2 size={16} color="#1d7348" />
                 Upload received — opening your report…
               </>
             )}

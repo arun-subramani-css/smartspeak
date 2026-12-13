@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, FileVideo, AlertCircle, Shield, Film, Waves, X, Loader2, ArrowRight, Video, Smartphone } from 'lucide-react';
+import { Upload, FileVideo, AlertCircle, X, Loader2, ArrowRight, Video, Smartphone } from 'lucide-react';
 import { PracticeRecorder } from './PracticeRecorder';
 import { PhonePairPanel } from './PhonePairPanel';
 import { ProfileSelector } from './ProfileSelector';
@@ -203,82 +203,37 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
     }
   };
 
+  const segBtn = (active) => ({
+    display: 'inline-flex', alignItems: 'center', gap: 8,
+    height: 32, padding: '0 12px', borderRadius: 6, fontSize: 14, fontWeight: 500,
+    cursor: 'pointer', border: 'none',
+    transition: 'background-color 120ms ease, color 120ms ease',
+    background: active ? 'var(--bg-surface)' : 'transparent',
+    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+    boxShadow: active ? '0 0 0 1px var(--border-subtle), var(--shadow-xs)' : 'none',
+  });
+
   return (
+    <div className="analyze-layout">
     <div className="pro-card">
       {/* Error Message — shown at top so it's never missed */}
       {errorMessage && (
         <div role="alert" style={{
           margin: '16px 16px 0',
           padding: '12px 16px',
-          background: '#fef2f2',
-          border: '1px solid #fecaca',
+          background: 'var(--bad-bg)',
+          border: '1px solid var(--bad-border)',
           borderRadius: 'var(--radius-md)',
-          color: '#dc2626',
+          color: 'var(--bad)',
           display: 'flex',
           alignItems: 'flex-start',
-          gap: '10px',
-          fontSize: '0.875rem'
+          gap: 8,
+          fontSize: 14
         }}>
-          <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '1px' }} />
+          <AlertCircle size={16} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 3 }} />
           <span>{errorMessage}</span>
         </div>
       )}
-
-      {/* Header Row */}
-      <div className="pro-card-header" style={{ padding: '28px 32px 24px' }}>
-        <div style={{ flex: 1, minWidth: 240 }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '4px 12px',
-              background: 'var(--accent-light)',
-              border: '1px solid var(--accent-border)',
-              borderRadius: 'var(--radius-full)',
-              fontSize: '0.75rem',
-              color: 'var(--accent)',
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              marginBottom: 10,
-            }}
-          >
-            Video Ingestion
-          </div>
-          <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-            Video <span style={{ color: 'var(--accent)' }}>Ingestion</span>
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Automated extraction & sampling pipeline
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' }}>
-            <span className="badge-pill" style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>MAX 500 MB</span>
-            <span className="badge-pill" style={{ fontWeight: 600, color: 'var(--text-muted)' }}>.MP4 / .AVI / .MOV / .WEBM</span>
-          </div>
-
-          {/* Clapperboard / Video illustration */}
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: '12px',
-              background: 'var(--accent-light)',
-              color: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '1px solid var(--accent-border)',
-              flexShrink: 0,
-            }}
-          >
-            <Film size={26} />
-          </div>
-        </div>
-      </div>
 
       <div className="pro-card-body">
         {/* Required profile — visible for upload, practice and phone pairing */}
@@ -288,37 +243,13 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
 
         {/* Mode toggle */}
         {!selectedFile && !isUploading && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => setMode('upload')}
-              aria-pressed={mode === 'upload'}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '7px 16px', borderRadius: 999, fontSize: '0.82rem', fontWeight: 700,
-                cursor: 'pointer', transition: 'all 0.15s ease',
-                border: `1px solid ${mode === 'upload' ? 'var(--accent)' : 'var(--border-subtle)'}`,
-                background: mode === 'upload' ? 'var(--accent-light)' : '#ffffff',
-                color: mode === 'upload' ? 'var(--accent)' : 'var(--text-muted)',
-              }}
-            >
-              <Upload size={14} />
+          <div role="group" aria-label="How to add a video" style={{ display: 'inline-flex', gap: 2, padding: 2, marginBottom: 16, borderRadius: 8, background: 'var(--bg-subtle)' }}>
+            <button type="button" onClick={() => setMode('upload')} aria-pressed={mode === 'upload'} style={segBtn(mode === 'upload')}>
+              <Upload size={16} strokeWidth={1.5} />
               Upload a file
             </button>
-            <button
-              type="button"
-              onClick={() => setMode('practice')}
-              aria-pressed={mode === 'practice'}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '7px 16px', borderRadius: 999, fontSize: '0.82rem', fontWeight: 700,
-                cursor: 'pointer', transition: 'all 0.15s ease',
-                border: `1px solid ${mode === 'practice' ? 'var(--accent)' : 'var(--border-subtle)'}`,
-                background: mode === 'practice' ? 'var(--accent-light)' : '#ffffff',
-                color: mode === 'practice' ? 'var(--accent)' : 'var(--text-muted)',
-              }}
-            >
-              <Video size={14} />
+            <button type="button" onClick={() => setMode('practice')} aria-pressed={mode === 'practice'} style={segBtn(mode === 'practice')}>
+              <Video size={16} strokeWidth={1.5} />
               Practice now
             </button>
           </div>
@@ -399,29 +330,17 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
             tabIndex={0}
             aria-label="Upload a video recording: drag and drop here, or press Enter to browse files"
           >
-            <div style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              background: 'var(--accent-light)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 16px',
-              color: 'var(--accent)'
-            }}>
-              <Upload size={26} />
-            </div>
+            <Upload size={24} strokeWidth={1.5} color="var(--text-muted)" style={{ marginBottom: 12 }} />
 
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+            <h3 style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
               Drag and drop video recording here
             </h3>
 
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-              or <span style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>browse files</span> to select manually
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
+              or <span style={{ color: 'var(--accent)', fontWeight: 500, textDecoration: 'underline', textUnderlineOffset: '3px' }}>browse files</span>
             </p>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '14px' }}>
-              Tip: frame yourself from the waist up, with good lighting and minimal background noise, for the most accurate analysis.
+            <p className="num" style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 16 }}>
+              MP4, MOV, AVI or WEBM, up to {MAX_SIZE_MB} MB
             </p>
           </div>
         )}
@@ -429,31 +348,20 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
         {/* Selected file card (both modes — practice sets the recorded file here too) */}
         {selectedFile && (
           <div style={{
-            background: 'var(--bg-subtle)',
+            background: 'var(--bg-surface-hover)',
             border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '20px'
+            borderRadius: 'var(--radius-md)',
+            padding: 16
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '10px',
-                  background: 'var(--accent-light)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--accent)'
-                }}>
-                  <FileVideo size={22} />
-                </div>
-                <div>
-                  <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <FileVideo size={20} strokeWidth={1.5} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <h4 style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {selectedFile.name}
                   </h4>
-                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type || 'video'}
+                  <p className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                    {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
                   </p>
                 </div>
               </div>
@@ -472,7 +380,7 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text-secondary)' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Loader2 size={16} className="animate-spin" color="var(--accent)" />
-                    Uploading video stream...
+                    Uploading
                   </span>
                   <strong style={{ color: 'var(--text-primary)' }}>{uploadProgress}%</strong>
                 </div>
@@ -489,55 +397,39 @@ export function VideoUploader({ onUploadSuccess, profileId }) {
           className="btn-primary"
           onClick={() => handleUpload()}
           disabled={!selectedFile || isUploading || needsProfile}
-          style={{ width: '100%', padding: '14px', marginTop: '20px' }}
+          style={{ width: '100%', height: 44, marginTop: 20 }}
         >
           {isUploading ? (
             <>
-              <Loader2 size={18} className="animate-spin" />
+              <Loader2 size={16} className="animate-spin" />
               <span>Uploading…</span>
             </>
           ) : (
             <>
               <span>Start Analysis</span>
-              <ArrowRight size={18} />
+              <ArrowRight size={16} strokeWidth={1.5} />
             </>
           )}
         </button>
-
-        {/* 3 Info Boxes at Card Bottom */}
-        <div style={{ display: 'flex', gap: '16px', marginTop: '20px' }}>
-          <div className="info-box">
-            <div className="info-box-icon">
-              <Shield size={20} />
-            </div>
-            <div>
-              <div className="info-box-title">Validated</div>
-              <div className="info-box-sub">Security scanning</div>
-            </div>
-          </div>
-
-          <div className="info-box">
-            <div className="info-box-icon">
-              <Film size={20} />
-            </div>
-            <div>
-              <div className="info-box-title">1 FPS Sampling</div>
-              <div className="info-box-sub">Posture analysis</div>
-            </div>
-          </div>
-
-          <div className="info-box">
-            <div className="info-box-icon">
-              <Waves size={20} />
-            </div>
-            <div>
-              <div className="info-box-title">16kHz Mono</div>
-              <div className="info-box-sub">Whisper audio</div>
-            </div>
-          </div>
-        </div>
-
       </div>
+    </div>
+
+    <aside className="analyze-aside" aria-label="Recording tips">
+      <h2 className="section-title" style={{ fontSize: 15 }}>For a reliable report</h2>
+      <ul className="tip-list">
+        <li>Frame yourself from the waist up so hands and posture are visible.</li>
+        <li>Face a window or lamp; a lit face keeps eye contact readable.</li>
+        <li>Record in a quiet room. Background noise skews the voice measures.</li>
+        <li>Speak for at least 30 seconds. Shorter takes skip some measures.</li>
+      </ul>
+      <h2 className="section-title" style={{ fontSize: 15, marginTop: 24 }}>What happens next</h2>
+      <ol className="tip-list">
+        <li>Your file is checked and stored on this computer.</li>
+        <li>Speech is transcribed and every word is timed.</li>
+        <li>Frames are sampled for eye contact, posture, gestures and head movement.</li>
+        <li>Both are lined up into one report with timecodes you can jump to.</li>
+      </ol>
+    </aside>
     </div>
   );
 }

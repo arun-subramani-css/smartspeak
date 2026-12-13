@@ -42,7 +42,7 @@ function InputsList({ inputs }) {
         <span key={k} style={{
           fontSize: '0.68rem',
           padding: '2px 8px',
-          borderRadius: '999px',
+          borderRadius: 6,
           background: 'var(--bg-subtle)',
           border: '1px solid var(--border-subtle)',
           color: 'var(--text-secondary)',
@@ -88,14 +88,14 @@ function ComponentSection({ title, section }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>{title}</strong>
         <span style={{
-          fontSize: '0.68rem', padding: '2px 8px', borderRadius: '999px',
+          fontSize: '0.68rem', padding: '2px 8px', borderRadius: 6,
           background: 'var(--accent-light)', border: '1px solid var(--accent-border)',
-          color: 'var(--accent-contrast)', fontWeight: 700,
+          color: 'var(--accent-contrast)', fontWeight: 600,
         }}>
           weight in index: {included ? pct(section.weight) : '0% (excluded)'}
         </span>
         {typeof section.value === 'number' && (
-          <span style={{ fontSize: '0.8rem', color: 'var(--green)', fontWeight: 700 }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--green)', fontWeight: 600 }}>
             {fmtVal(section.value)} / 100
           </span>
         )}
@@ -119,10 +119,10 @@ function ComponentSection({ title, section }) {
       {section.status && (
         <div style={{ fontSize: '0.75rem', margin: '6px 0', color: 'var(--text-secondary)' }}>
           <span style={{
-            padding: '2px 8px', borderRadius: '999px', fontWeight: 700,
-            background: section.status === 'gated' ? '#fffbeb' : '#f0fdf4',
-            border: `1px solid ${section.status === 'gated' ? '#fde68a' : '#bbf7d0'}`,
-            color: section.status === 'gated' ? '#b45309' : '#15803d',
+            padding: '2px 8px', borderRadius: 6, fontWeight: 600,
+            background: section.status === 'gated' ? '#faf3e6' : '#edf5f0',
+            border: `1px solid ${section.status === 'gated' ? '#ead7b2' : '#c9e2d4'}`,
+            color: section.status === 'gated' ? '#9a5a06' : '#1d7348',
           }}>
             {section.status === 'gated' ? 'Excluded by reliability gate' : section.status}
           </span>
@@ -173,7 +173,7 @@ export function ScoreBreakdownPanel({ breakdown }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="btn-light no-print"
-        style={{ fontSize: '0.82rem', fontWeight: 700 }}
+        style={{ fontSize: '0.82rem', fontWeight: 600 }}
       >
         <Calculator size={15} />
         <span>How is this calculated?</span>
@@ -203,8 +203,8 @@ export function ScoreBreakdownPanel({ breakdown }) {
             <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>Final weighted fusion</strong>
             <div style={{
               fontSize: '0.76rem', margin: '6px 0', padding: '6px 8px',
-              background: '#f0fdf4', border: '1px solid #bbf7d0',
-              borderRadius: '6px', color: '#15803d', fontFamily: 'var(--font-mono)', fontWeight: 700,
+              background: '#edf5f0', border: '1px solid #c9e2d4',
+              borderRadius: '6px', color: '#1d7348', fontFamily: 'var(--font-mono)', fontWeight: 600,
             }}>
               {`${fusion.formula} = ${fmtVal(fusion.value)}`}
             </div>
@@ -212,10 +212,10 @@ export function ScoreBreakdownPanel({ breakdown }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
               <thead>
                 <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                  <th style={{ padding: '4px 6px', fontWeight: 700 }}>Component</th>
-                  <th style={{ padding: '4px 6px', fontWeight: 700 }}>Nominal weight</th>
-                  <th style={{ padding: '4px 6px', fontWeight: 700 }}>Score</th>
-                  <th style={{ padding: '4px 6px', fontWeight: 700 }}>Effective weight</th>
+                  <th style={{ padding: '4px 6px', fontWeight: 600 }}>Component</th>
+                  <th style={{ padding: '4px 6px', fontWeight: 600 }}>Nominal weight</th>
+                  <th style={{ padding: '4px 6px', fontWeight: 600 }}>Score</th>
+                  <th style={{ padding: '4px 6px', fontWeight: 600 }}>Effective weight</th>
                 </tr>
               </thead>
               <tbody>
@@ -255,10 +255,10 @@ export function ScoreBreakdownPanel({ breakdown }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {(grade.thresholds || []).map((t) => (
                   <span key={t.grade} style={{
-                    fontSize: '0.72rem', padding: '3px 9px', borderRadius: '999px',
-                    background: t.grade === grade.grade ? '#f0fdf4' : 'var(--bg-surface)',
-                    border: `1px solid ${t.grade === grade.grade ? '#bbf7d0' : 'var(--border-subtle)'}`,
-                    color: t.grade === grade.grade ? '#15803d' : 'var(--text-secondary)',
+                    fontSize: '0.72rem', padding: '3px 9px', borderRadius: 6,
+                    background: t.grade === grade.grade ? '#edf5f0' : 'var(--bg-surface)',
+                    border: `1px solid ${t.grade === grade.grade ? '#c9e2d4' : 'var(--border-subtle)'}`,
+                    color: t.grade === grade.grade ? '#1d7348' : 'var(--text-secondary)',
                     fontWeight: t.grade === grade.grade ? 700 : 500,
                   }}>
                     {t.grade}: ≥ {fmtVal(t.min)}

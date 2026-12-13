@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { GitCompare, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useProfiles } from '../ProfileContext';
 
@@ -12,9 +12,9 @@ const HIGHLIGHT = new Set([
 ]);
 
 const DIRECTION_STYLE = {
-  improved: { color: '#059669', Icon: TrendingUp },
-  regressed: { color: '#dc2626', Icon: TrendingDown },
-  same: { color: '#64748b', Icon: Minus },
+  improved: { color: '#1d7348', Icon: TrendingUp },
+  regressed: { color: '#b3261e', Icon: TrendingDown },
+  same: { color: '#4a4f57', Icon: Minus },
 };
 
 function fmtValue(v, unit) {
@@ -80,48 +80,39 @@ export function PreviousSessionStrip({ sessionId }) {
       data-testid="vs-previous-strip"
       className="no-print"
       style={{
-        background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-md)', padding: '10px 14px', marginBottom: 16,
+        display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
+        padding: '12px 0', marginBottom: 16,
+        borderTop: '1px solid var(--border-subtle)', borderBottom: '1px solid var(--border-subtle)',
+        fontSize: 14,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-          <GitCompare size={14} color="var(--accent)" />
-          vs your previous session{previousFilename ? ` (${previousFilename})` : ''}
-        </span>
+      <span style={{ color: 'var(--text-secondary)', minWidth: 0 }}>
+        vs your previous session{previousFilename ? ` (${previousFilename})` : ''}
+      </span>
 
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          fontSize: '0.8rem', fontWeight: 800,
-          color: scoreDirection === 'improved' ? '#059669' : scoreDirection === 'regressed' ? '#dc2626' : 'var(--text-muted)',
-        }}>
-          {scoreDirection === 'improved' ? <TrendingUp size={14} /> : scoreDirection === 'regressed' ? <TrendingDown size={14} /> : <Minus size={14} />}
-          SmartSpeak {scoreDelta > 0 ? '+' : ''}{Number(scoreDelta ?? 0).toFixed(1)}
-        </span>
+      <span className="num" style={{
+        fontWeight: 500,
+        color: scoreDirection === 'improved' ? 'var(--good)' : scoreDirection === 'regressed' ? 'var(--bad)' : 'var(--text-muted)',
+      }}>
+        SmartSpeak {scoreDelta > 0 ? '+' : ''}{Number(scoreDelta ?? 0).toFixed(1)}
+      </span>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-          {chips.map((d) => {
-            const meta = DIRECTION_STYLE[d.direction] || DIRECTION_STYLE.same;
-            const Icon = meta.Icon;
-            return (
-              <span
-                key={d.metric}
-                title={d.verdict}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 5,
-                  border: `1px solid ${meta.color}44`, background: `${meta.color}10`,
-                  borderRadius: 999, padding: '2px 9px',
-                  fontSize: '0.7rem', fontWeight: 700, color: meta.color,
-                }}
-              >
-                <Icon size={11} />
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{d.label}</span>
-                {fmtValue(d.newer, d.unit)}
-              </span>
-            );
-          })}
-        </div>
-      </div>
+      {chips.map((d) => {
+        const meta = DIRECTION_STYLE[d.direction] || DIRECTION_STYLE.same;
+        const Icon = meta.Icon;
+        return (
+          <span
+            key={d.metric}
+            title={d.verdict}
+            className="num"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--text-secondary)' }}
+          >
+            <Icon size={14} strokeWidth={1.5} color={meta.color} />
+            <span>{d.label}</span>
+            <span style={{ color: 'var(--text-primary)' }}>{fmtValue(d.newer, d.unit)}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }

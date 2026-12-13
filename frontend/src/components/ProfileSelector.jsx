@@ -59,9 +59,9 @@ export function ProfileSelector() {
     <div data-testid="profile-selector">
       <label
         htmlFor="ingest-profile-select"
-        style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}
+        style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}
       >
-        Practice profile <span style={{ color: '#dc2626' }} aria-hidden="true">*</span>
+        Practice profile <span style={{ color: '#b3261e' }} aria-hidden="true">*</span>
         <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}> — uploads, practice and phone pairing are saved to this profile</span>
       </label>
 
@@ -127,7 +127,7 @@ export function ProfileSelector() {
       )}
 
       {error && (
-        <p role="alert" style={{ fontSize: '0.74rem', color: '#dc2626', margin: '6px 2px 0' }}>{error}</p>
+        <p role="alert" style={{ fontSize: '0.74rem', color: '#b3261e', margin: '6px 2px 0' }}>{error}</p>
       )}
     </div>
   );

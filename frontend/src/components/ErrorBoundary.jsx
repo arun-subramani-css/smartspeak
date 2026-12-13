@@ -32,13 +32,13 @@ export class ErrorBoundary extends React.Component {
           <div className="pro-card" style={{ maxWidth: 520, margin: '0 auto', padding: '40px 32px' }}>
             <div style={{
               width: 56, height: 56, borderRadius: '50%',
-              background: '#fef2f2', color: '#dc2626',
+              background: '#fbefee', color: '#b3261e',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 16px',
             }}>
               <AlertTriangle size={28} />
             </div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: 8 }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: 8 }}>
               Something went wrong
             </h1>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 4 }}>
@@ -55,7 +55,7 @@ export class ErrorBoundary extends React.Component {
               <pre style={{
                 marginTop: 20, padding: 12, textAlign: 'left',
                 background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-                borderRadius: 8, fontSize: '0.72rem', color: '#b91c1c',
+                borderRadius: 8, fontSize: '0.72rem', color: '#b3261e',
                 maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap',
               }}>
                 {String(this.state.error?.message || this.state.error)}
