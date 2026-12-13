@@ -59,10 +59,10 @@ export function ProfileSelector() {
     <div data-testid="profile-selector">
       <label
         htmlFor="ingest-profile-select"
-        style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}
+        style={{ display: 'block', fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}
       >
-        Practice profile <span style={{ color: '#b3261e' }} aria-hidden="true">*</span>
-        <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}> — uploads, practice and phone pairing are saved to this profile</span>
+        Practice profile <span style={{ color: 'var(--bad)' }} aria-hidden="true">*</span>
+        <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', fontWeight: 400 }}>Uploads, practice and phone pairing are saved to this profile</span>
       </label>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -73,11 +73,11 @@ export function ProfileSelector() {
           value={selectedId}
           onChange={(e) => selectProfile(e.target.value)}
           style={{
-            minWidth: 200, padding: '8px 10px', borderRadius: 8,
-            border: '1px solid var(--border-subtle)', fontSize: '0.85rem',
-            fontWeight: selectedId ? 700 : 500,
+            minWidth: 220, height: 36, padding: '0 10px', borderRadius: 8,
+            border: '1px solid var(--border-strong)', fontSize: 14,
+            fontWeight: 400,
             color: selectedId ? 'var(--text-primary)' : 'var(--text-muted)',
-            background: '#ffffff',
+            background: 'var(--bg-surface)',
           }}
         >
           <option value="">Choose a profile…</option>
@@ -91,9 +91,8 @@ export function ProfileSelector() {
             type="button"
             onClick={startCreate}
             className="btn-light"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem' }}
           >
-            <Plus size={14} />
+            <Plus size={16} strokeWidth={1.5} />
             <span>Create new profile</span>
           </button>
         )}
@@ -113,21 +112,21 @@ export function ProfileSelector() {
               if (e.key === 'Escape') cancelCreate();
             }}
             style={{
-              flex: '1 1 180px', minWidth: 160, padding: '8px 10px', borderRadius: 8,
-              border: '1px solid var(--border-subtle)', fontSize: '0.85rem',
+              flex: '1 1 180px', minWidth: 160, height: 36, padding: '0 12px', borderRadius: 8,
+              border: '1px solid var(--border-strong)', fontSize: 14,
             }}
           />
-          <button type="button" className="btn-primary" onClick={submitCreate} disabled={busy} style={{ fontSize: '0.8rem', padding: '7px 12px' }}>
+          <button type="button" className="btn-primary" onClick={submitCreate} disabled={busy} style={{ height: 36 }}>
             {busy ? 'Saving…' : 'Create profile'}
           </button>
-          <button type="button" className="btn-light" onClick={cancelCreate} aria-label="Cancel profile creation" style={{ fontSize: '0.8rem', padding: '7px 12px' }}>
-            <X size={14} />
+          <button type="button" className="btn-light" onClick={cancelCreate} aria-label="Cancel profile creation" style={{ width: 36, padding: 0 }}>
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
       )}
 
       {error && (
-        <p role="alert" style={{ fontSize: '0.74rem', color: '#b3261e', margin: '6px 2px 0' }}>{error}</p>
+        <p role="alert" style={{ fontSize: 13, color: 'var(--bad)', margin: '8px 0 0' }}>{error}</p>
       )}
     </div>
   );

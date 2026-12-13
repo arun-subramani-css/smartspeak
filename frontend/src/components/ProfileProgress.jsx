@@ -68,11 +68,11 @@ export function ProfileProgress({ profileId }) {
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Activity size={17} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
             Progress — {summary.name}
           </h3>
         </div>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           {summary.session_count} analyzed session{summary.session_count === 1 ? '' : 's'}
         </span>
       </div>
@@ -94,10 +94,10 @@ export function ProfileProgress({ profileId }) {
               flex: '1 1 120px', background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-md)', padding: '10px 12px', textAlign: 'center',
             }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
                 {stat.label}
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 600, color: stat.color || 'var(--text-primary)', marginTop: 2 }}>
+              <div style={{ fontSize: 17, fontWeight: 600, color: stat.color || 'var(--text-primary)', marginTop: 2 }}>
                 {stat.value}
               </div>
             </div>
@@ -117,7 +117,7 @@ export function ProfileProgress({ profileId }) {
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   border: `1px solid ${color}44`, background: `${color}10`,
                   borderRadius: 6, padding: '3px 10px',
-                  fontSize: '0.72rem', fontWeight: 600, color,
+                  fontSize: 12, fontWeight: 600, color,
                 }}
               >
                 <Icon size={12} />
@@ -132,7 +132,7 @@ export function ProfileProgress({ profileId }) {
         {summary.focus_goal && (
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8, marginTop: 14,
-            fontSize: '0.8rem', color: 'var(--text-secondary)',
+            fontSize: 13, color: 'var(--text-secondary)',
           }}>
             <Target size={15} color="#9a5a06" />
             <span>

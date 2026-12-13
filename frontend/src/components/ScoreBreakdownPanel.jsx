@@ -40,14 +40,14 @@ function InputsList({ inputs }) {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
       {entries.map(([k, v]) => (
         <span key={k} style={{
-          fontSize: '0.68rem',
+          fontSize: 12,
           padding: '2px 8px',
           borderRadius: 6,
           background: 'var(--bg-subtle)',
           border: '1px solid var(--border-subtle)',
           color: 'var(--text-secondary)',
           fontFamily: 'var(--font-mono)',
-          fontWeight: 600,
+          fontWeight: 400,
         }}>
           {`${k.replace(/_/g, ' ')}: ${fmtVal(v)}`}
         </span>
@@ -65,12 +65,12 @@ function SubScoreRow({ sub }) {
       border: '1px solid var(--border-subtle)',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>{sub.label}</strong>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          weight {pct(sub.weight)} → <strong style={{ color: 'var(--green)' }}>{fmtVal(sub.score)}</strong>
+        <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{sub.label}</strong>
+        <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          weight {pct(sub.weight)} → <strong style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{fmtVal(sub.score)}</strong>
         </span>
       </div>
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: '4px' }}>
         {sub.formula}
       </div>
       <InputsList inputs={sub.inputs} />
@@ -86,30 +86,26 @@ function ComponentSection({ title, section }) {
   return (
     <div style={{ marginBottom: '14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>{title}</strong>
-        <span style={{
-          fontSize: '0.68rem', padding: '2px 8px', borderRadius: 6,
-          background: 'var(--accent-light)', border: '1px solid var(--accent-border)',
-          color: 'var(--accent-contrast)', fontWeight: 600,
-        }}>
+        <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>{title}</strong>
+        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
           weight in index: {included ? pct(section.weight) : '0% (excluded)'}
         </span>
         {typeof section.value === 'number' && (
-          <span style={{ fontSize: '0.8rem', color: 'var(--green)', fontWeight: 600 }}>
+          <span className="num" style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }}>
             {fmtVal(section.value)} / 100
           </span>
         )}
       </div>
 
       {!section.available && (
-        <p style={{ fontSize: '0.75rem', color: 'var(--amber)', margin: '6px 0 0' }}>{section.reason}</p>
+        <p style={{ fontSize: 13, color: 'var(--amber)', margin: '6px 0 0' }}>{section.reason}</p>
       )}
 
       {section.aggregation && (
         <div style={{
-          fontSize: '0.74rem', margin: '6px 0', padding: '6px 8px',
-          background: 'var(--accent-light)', border: '1px solid var(--accent-border)',
-          borderRadius: '6px', color: 'var(--accent-contrast)', fontFamily: 'var(--font-mono)',
+          fontSize: 13, margin: '6px 0', padding: '6px 8px',
+          background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)',
+          borderRadius: '6px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)',
         }}>
           {section.aggregation}
         </div>
@@ -117,12 +113,12 @@ function ComponentSection({ title, section }) {
 
       {/* Confidence-specific detail: gating status, criteria, raw inputs */}
       {section.status && (
-        <div style={{ fontSize: '0.75rem', margin: '6px 0', color: 'var(--text-secondary)' }}>
+        <div style={{ fontSize: 13, margin: '6px 0', color: 'var(--text-secondary)' }}>
           <span style={{
             padding: '2px 8px', borderRadius: 6, fontWeight: 600,
-            background: section.status === 'gated' ? '#faf3e6' : '#edf5f0',
-            border: `1px solid ${section.status === 'gated' ? '#ead7b2' : '#c9e2d4'}`,
-            color: section.status === 'gated' ? '#9a5a06' : '#1d7348',
+            background: section.status === 'gated' ? 'var(--warn-bg)' : 'var(--good-bg)',
+            border: `1px solid ${section.status === 'gated' ? 'var(--warn-border)' : 'var(--good-border)'}`,
+            color: section.status === 'gated' ? 'var(--warn)' : 'var(--good)',
           }}>
             {section.status === 'gated' ? 'Excluded by reliability gate' : section.status}
           </span>
@@ -135,12 +131,12 @@ function ComponentSection({ title, section }) {
         </div>
       )}
       {section.gating_criteria && section.status === 'gated' && (
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '4px 0' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0' }}>
           Criteria: {section.gating_criteria}
         </div>
       )}
       {section.formula && (
-        <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
           {section.formula}
         </div>
       )}
@@ -164,33 +160,30 @@ export function ScoreBreakdownPanel({ breakdown }) {
 
   return (
     <div style={{
-      marginTop: '16px',
-      paddingTop: '14px',
-      borderTop: '1px solid var(--border-subtle)',
+      marginTop: 20,
     }}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="btn-light no-print"
-        style={{ fontSize: '0.82rem', fontWeight: 600 }}
       >
-        <Calculator size={15} />
+        <Calculator size={16} strokeWidth={1.5} color="var(--text-muted)" />
         <span>How is this calculated?</span>
-        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        {open ? <ChevronUp size={16} strokeWidth={1.5} /> : <ChevronDown size={16} strokeWidth={1.5} />}
       </button>
 
       {open && (
         <div
           data-testid="score-breakdown-panel"
           style={{
-            marginTop: '12px',
-            padding: '16px',
-            borderRadius: '12px',
-            background: 'var(--bg-subtle)',
+            marginTop: 12,
+            padding: 20,
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--bg-surface-hover)',
             border: '1px solid var(--border-subtle)',
             color: 'var(--text-secondary)',
-            fontSize: '0.8rem',
+            fontSize: 13,
             lineHeight: 1.55,
           }}
         >
@@ -200,16 +193,16 @@ export function ScoreBreakdownPanel({ breakdown }) {
 
           {/* Final weighted fusion */}
           <div style={{ marginBottom: '14px' }}>
-            <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>Final weighted fusion</strong>
+            <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>Final weighted fusion</strong>
             <div style={{
-              fontSize: '0.76rem', margin: '6px 0', padding: '6px 8px',
-              background: '#edf5f0', border: '1px solid #c9e2d4',
-              borderRadius: '6px', color: '#1d7348', fontFamily: 'var(--font-mono)', fontWeight: 600,
+              fontSize: 13, margin: '6px 0', padding: '6px 8px',
+              background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)',
+              borderRadius: '6px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontWeight: 500,
             }}>
               {`${fusion.formula} = ${fmtVal(fusion.value)}`}
             </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
                   <th style={{ padding: '4px 6px', fontWeight: 600 }}>Component</th>
@@ -224,7 +217,7 @@ export function ScoreBreakdownPanel({ breakdown }) {
                     <td style={{ padding: '5px 6px', color: 'var(--text-primary)' }}>
                       {c.label}
                       {!c.included && (
-                        <div style={{ fontSize: '0.68rem', color: 'var(--amber)' }}>
+                        <div style={{ fontSize: 12, color: 'var(--amber)' }}>
                           {c.excluded_reason}
                         </div>
                       )}
@@ -237,7 +230,7 @@ export function ScoreBreakdownPanel({ breakdown }) {
               </tbody>
             </table>
 
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '8px' }}>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: '8px' }}>
               {`Total included weight: ${fmtVal(fusion.total_weight)}`}
               {fusion.reweighted && (
                 <> — missing or gated components are omitted and their weight is proportionally re-weighted across the remaining components (normalization by total included weight).</>
@@ -248,18 +241,18 @@ export function ScoreBreakdownPanel({ breakdown }) {
           {/* Grade mapping */}
           {grade && (
             <div>
-              <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>Index → grade mapping</strong>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '6px 0' }}>
+              <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>Index → grade mapping</strong>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0' }}>
                 {grade.mapping}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {(grade.thresholds || []).map((t) => (
                   <span key={t.grade} style={{
-                    fontSize: '0.72rem', padding: '3px 9px', borderRadius: 6,
-                    background: t.grade === grade.grade ? '#edf5f0' : 'var(--bg-surface)',
-                    border: `1px solid ${t.grade === grade.grade ? '#c9e2d4' : 'var(--border-subtle)'}`,
-                    color: t.grade === grade.grade ? '#1d7348' : 'var(--text-secondary)',
-                    fontWeight: t.grade === grade.grade ? 700 : 500,
+                    fontSize: 12, padding: '3px 9px', borderRadius: 6,
+                    background: 'var(--bg-surface)',
+                    border: `1px solid ${t.grade === grade.grade ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                    color: t.grade === grade.grade ? 'var(--accent)' : 'var(--text-secondary)',
+                    fontWeight: t.grade === grade.grade ? 500 : 400,
                   }}>
                     {t.grade}: ≥ {fmtVal(t.min)}
                   </span>
@@ -269,7 +262,7 @@ export function ScoreBreakdownPanel({ breakdown }) {
           )}
 
           {breakdown.note && (
-            <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '12px 0 0' }}>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '12px 0 0' }}>
               {breakdown.note}
             </p>
           )}

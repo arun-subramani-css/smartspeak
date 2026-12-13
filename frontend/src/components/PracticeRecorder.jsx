@@ -167,22 +167,15 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
   if (phase !== 'ready') {
     return (
       <div style={{
-        background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-lg)', padding: '28px 24px', textAlign: 'center',
+        background: 'var(--bg-surface-hover)', border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--radius-lg)', padding: '32px 24px', textAlign: 'center',
       }}>
         {phase === 'idle' && (
           <>
-            <div style={{
-              width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-light)',
-              color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              margin: '0 auto 14px',
-            }}>
-              <Video size={26} />
-            </div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>Practice now</h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
-              Record yourself speaking straight from your browser — no file juggling.
-              Your take goes through the same analysis pipeline as an upload.
+            <Video size={24} strokeWidth={1.5} color="var(--text-muted)" style={{ marginBottom: 12 }} />
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Practice now</h3>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
+              Record a take with this computer's camera. It is analyzed exactly like an uploaded file.
             </p>
             <button className="btn-primary" onClick={startCamera}>
               <Radio size={17} />
@@ -198,9 +191,9 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'unsupported' && (
           <>
-            <CameraOff size={30} color="#4a4f57" style={{ marginBottom: 10 }} />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>Recording isn't available here</h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
+            <CameraOff size={24} strokeWidth={1.5} color="#4a4f57" style={{ marginBottom: 8 }} />
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Recording isn't available here</h3>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
               Your browser doesn't support in-browser recording. Recent versions of Chrome, Edge, or Firefox
               work best — or you can simply upload a video file instead.
             </p>
@@ -210,13 +203,13 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'denied' && (
           <>
-            <CameraOff size={30} color="#9a5a06" style={{ marginBottom: 10 }} />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>Camera access was blocked</h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
+            <CameraOff size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Camera access was blocked</h3>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
               To practice, allow camera and microphone access in your browser's address bar
               (the icon near the URL), then try again.
             </p>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', maxWidth: 480, margin: '0 auto 16px' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 480, margin: '0 auto 16px' }}>
               Nothing is uploaded until you stop the recording — and your video never leaves your machine.
             </p>
             <button className="btn-primary" onClick={startCamera}>
@@ -233,9 +226,9 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
 
         {phase === 'error' && (
           <>
-            <AlertCircle size={30} color="#b3261e" style={{ marginBottom: 10 }} />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>Something went wrong</h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
+            <AlertCircle size={24} strokeWidth={1.5} color="#b3261e" style={{ marginBottom: 8 }} />
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Something went wrong</h3>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
               {errorMsg}
             </p>
             <button className="btn-primary" onClick={startCamera}>
@@ -259,12 +252,12 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
       background: '#16181c', borderRadius: 'var(--radius-lg)', padding: 16,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <span style={{ color: '#e3e6ea', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ color: '#e3e6ea', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
           {recording && <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#b3261e' }} />}
           {recording ? 'Recording…' : 'Camera ready'}
         </span>
         <span style={{
-          fontFamily: 'var(--font-mono)', fontSize: '1rem', fontWeight: 600,
+          fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 600,
           color: recording ? '#b3261e' : '#6f7680',
           background: 'rgba(255,255,255,0.08)', padding: '2px 12px', borderRadius: 6,
         }}>
@@ -307,7 +300,7 @@ export function PracticeRecorder({ onRecordingReady, onCancel, onCameraUnavailab
         </button>
       </div>
 
-      <p style={{ textAlign: 'center', color: '#6f7680', fontSize: '0.75rem', margin: '10px 0 0' }}>
+      <p style={{ textAlign: 'center', color: '#6f7680', fontSize: 13, margin: '10px 0 0' }}>
         Recording stays on your machine until you stop — then it flows through the normal analysis pipeline.
       </p>
     </div>

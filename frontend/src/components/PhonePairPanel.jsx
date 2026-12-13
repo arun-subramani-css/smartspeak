@@ -35,7 +35,7 @@ function isLoopbackOrigin(origin) {
 }
 
 const cardStyle = {
-  background: 'var(--bg-subtle)',
+  background: 'var(--bg-surface-hover)',
   border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-lg)',
   padding: '28px 24px',
@@ -166,27 +166,21 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
   return (
     <div role="region" aria-label="Pair your phone camera" style={cardStyle}>
-      <div style={{
-        width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-light)',
-        color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        margin: '0 auto 14px',
-      }}>
-        <Smartphone size={26} />
-      </div>
+      <Smartphone size={24} strokeWidth={1.5} color="var(--text-muted)" style={{ marginBottom: 12 }} />
 
-      <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>
+      <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
         Practice with your phone
       </h3>
 
       {phase === 'creating' && (
-        <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center' }}>
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center' }}>
           <Loader2 size={16} className="animate-spin" /> Generating QR code…
         </p>
       )}
 
       {phase === 'error' && (
         <>
-          <p style={{ fontSize: '0.88rem', color: '#b3261e', maxWidth: 460, margin: '0 auto 16px' }}>
+          <p style={{ fontSize: 14, color: '#b3261e', maxWidth: 460, margin: '0 auto 16px' }}>
             {errorMsg}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -201,16 +195,16 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {phase === 'no-lan' && (
         <>
-          <AlertTriangle size={30} color="#9a5a06" style={{ marginBottom: 10 }} />
-          <h4 style={{ fontSize: '0.98rem', fontWeight: 600, marginBottom: 6 }}>
+          <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+          <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
             This computer isn't reachable from your phone
           </h4>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 480, margin: '0 auto 8px' }}>
             No LAN address was found, so a QR code would lead nowhere. Connect this
             computer to Wi-Fi (or start a phone hotspot), and make sure the dev
             server runs with <code>vite --host</code>.
           </p>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', maxWidth: 480, margin: '0 auto 16px' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 480, margin: '0 auto 16px' }}>
             On the same network, restart the dev server and open this page via the
             Network URL Vite prints (e.g. http://192.168.x.x:5173).
           </p>
@@ -226,11 +220,11 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {(phase === 'expired' || phase === 'invalid') && (
         <>
-          <AlertTriangle size={30} color="#9a5a06" style={{ marginBottom: 10 }} />
-          <h4 style={{ fontSize: '0.98rem', fontWeight: 600, marginBottom: 6 }}>
+          <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+          <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
             {phase === 'expired' ? 'This pairing code expired' : 'This pairing code is no longer valid'}
           </h4>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 16px' }}>
             {phase === 'expired'
               ? 'Pairing codes last 10 minutes. Generate a fresh one and scan it again.'
               : 'The code was cancelled or already used. Generate a fresh one and scan it again.'}
@@ -247,7 +241,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
 
       {(phase === 'waiting' || phase === 'uploading' || phase === 'uploaded') && effectiveUrl && (
         <>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 14px' }}>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto 14px' }}>
             Scan with your phone's camera to record there — the take flows into this
             machine's normal analysis pipeline.
           </p>
@@ -261,7 +255,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
           </div>
 
           <p style={{
-            fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)',
+            fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)',
             wordBreak: 'break-all', maxWidth: 460, margin: '10px auto 14px',
             userSelect: 'all',
           }}>
@@ -271,7 +265,7 @@ export function PhonePairPanel({ onSessionReady, onCancel, pollIntervalMs = DEFA
           <p
             aria-live="polite"
             style={{
-              fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)',
+              fontSize: 14, fontWeight: 600, color: 'var(--text-primary)',
               display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center',
               minHeight: 24, marginBottom: 16,
             }}

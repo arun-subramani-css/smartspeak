@@ -81,8 +81,8 @@ export function ScoreTrendChart({ profileId }) {
       <div className="pro-card-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <TrendingUp size={18} color="var(--accent)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: 0 }}>Progress Over Time</h3>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+          <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Progress Over Time</h3>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             last {sessions.length} sessions, oldest → newest
           </span>
         </div>
@@ -101,7 +101,7 @@ export function ScoreTrendChart({ profileId }) {
                   background: off ? '#ffffff' : `${m.color}14`,
                   color: off ? 'var(--text-muted)' : m.color,
                   borderRadius: 6, padding: '3px 12px',
-                  fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer',
+                  fontSize: 12, fontWeight: 600, cursor: 'pointer',
                   transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                 }}
               >
@@ -167,7 +167,7 @@ export function ScoreTrendChart({ profileId }) {
           </svg>
         )}
 
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 10, marginBottom: 0 }}>
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, marginBottom: 0 }}>
           <LineChart size={12} style={{ verticalAlign: '-2px' }} /> Hover any point for session details. Click a legend chip to focus on one metric. Dashed rings mark each session's focus goal.
         </p>
       </div>

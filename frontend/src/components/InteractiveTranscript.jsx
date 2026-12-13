@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { MousePointerClick } from 'lucide-react';
 import { useReportVideo } from './ReportVideoPlayer';
 
 /**
@@ -117,13 +116,11 @@ export function InteractiveTranscript({ speechAnalysis }) {
   if (!model) return null;
 
   const legend = (sa.filler_words?.length > 0 || sa.repetitions?.length > 0 || sa.long_pauses?.length > 0) ? (
-    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 10, marginBottom: 0, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
-      <MousePointerClick size={13} style={{ flexShrink: 0, marginTop: 2 }} />
-      <span>
-        <span style={{ background: '#faf3e6', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid #9a5a06', color: '#9a5a06', fontWeight: 600 }}>amber</span>
-        {' '}= filler ·          <span style={{ background: 'var(--accent-light)', padding: '0 4px', borderRadius: 3, borderBottom: '2px solid var(--accent)', color: 'var(--accent-contrast)', fontWeight: 600 }}>repetition</span>  = repetition · ⏸ = long pause
-        {hasVideo ? ' — click any highlight to watch that moment' : ''}
-      </span>
+    <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 12, marginBottom: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 16px' }}>
+      <span><span style={{ borderBottom: '2px solid var(--warn)', color: 'var(--text-primary)' }}>filler</span> underlined in amber</span>
+      <span><span style={{ borderBottom: '2px solid var(--info)', color: 'var(--text-primary)' }}>repetition</span> underlined in blue</span>
+      <span>long pauses shown inline</span>
+      {hasVideo && <span>click any of them to watch that moment</span>}
     </p>
   ) : null;
 
@@ -160,12 +157,12 @@ export function InteractiveTranscript({ speechAnalysis }) {
           }}
           style={{
             ...(isFiller ? {
-              background: '#faf3e6', borderBottom: '2px solid #9a5a06', color: '#9a5a06',
-              fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+              borderBottom: '2px solid var(--warn)', color: 'var(--text-primary)',
+              fontWeight: 500, padding: '0 1px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
             ...(isRep ? {
-              background: '#eef2f7', borderBottom: '2px solid #1d7348', color: '#3f5f8a',
-              fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+              borderBottom: '2px solid var(--info)', color: 'var(--text-primary)',
+              fontWeight: 500, padding: '0 1px', cursor: hasVideo ? 'pointer' : 'default',
             } : {}),
           }}
         >
@@ -184,13 +181,13 @@ export function InteractiveTranscript({ speechAnalysis }) {
             title={hasVideo ? `Long pause ${fmt(pause.start_time)}–${fmt(pause.end_time)} — click to watch` : `Long pause (${Number(pause.duration).toFixed(1)}s)`}
             onClick={() => handleSeek(pause.start_time, 'pause')}
             style={{
-              display: 'inline-flex', alignItems: 'center', margin: '0 4px', padding: '0 8px',
-              background: '#eef2f7', border: '1px solid #cdd8e6', color: '#3f5f8a',
-              borderRadius: 6, fontSize: '0.72rem', fontWeight: 600, cursor: hasVideo ? 'pointer' : 'default',
+              display: 'inline-flex', alignItems: 'center', margin: '0 4px', padding: '0 6px',
+              background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)',
+              borderRadius: 4, fontSize: 12, fontWeight: 400, fontFamily: 'var(--font-mono)', cursor: hasVideo ? 'pointer' : 'default',
               verticalAlign: 'middle', lineHeight: '20px',
             }}
           >
-            ⏸ {Number(pause.duration).toFixed(1)}s
+            {Number(pause.duration).toFixed(1)}s pause
           </span>
         );
       }
@@ -199,8 +196,8 @@ export function InteractiveTranscript({ speechAnalysis }) {
     return (
       <>
         <div style={{
-          background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)', padding: 16, fontSize: '0.92rem', lineHeight: 1.9,
+          background: 'var(--bg-surface-hover)', border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-md)', padding: 16, fontSize: 15, lineHeight: 1.9,
           color: 'var(--text-primary)', maxHeight: 260, overflowY: 'auto',
         }}>
           {out}
@@ -230,10 +227,10 @@ export function InteractiveTranscript({ speechAnalysis }) {
           onClick={() => handleSeek(t, sp.label)}
           title={hasVideo ? `"${sp.label}" — click to watch` : `"${sp.label}"`}
           style={{
-            background: sp.kind === 'filler' ? '#faf3e6' : '#eef2f7',
-            color: sp.kind === 'filler' ? '#9a5a06' : '#3f5f8a',
-            borderBottom: `2px solid ${sp.kind === 'filler' ? '#9a5a06' : '#1d7348'}`,
-            fontWeight: 600, borderRadius: 3, padding: '0 3px', cursor: hasVideo ? 'pointer' : 'default',
+            background: 'transparent',
+            color: 'var(--text-primary)',
+            borderBottom: `2px solid ${sp.kind === 'filler' ? 'var(--warn)' : 'var(--info)'}`,
+            fontWeight: 500, padding: '0 1px', cursor: hasVideo ? 'pointer' : 'default',
           }}
         >
           {transcript.slice(start, end)}
@@ -247,7 +244,7 @@ export function InteractiveTranscript({ speechAnalysis }) {
     <>
       <div style={{
         background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-md)', padding: 16, fontSize: '0.92rem', lineHeight: 1.9,
+        borderRadius: 'var(--radius-md)', padding: 16, fontSize: 15, lineHeight: 1.9,
         color: 'var(--text-primary)', maxHeight: 260, overflowY: 'auto',
       }}>
         {pieces}

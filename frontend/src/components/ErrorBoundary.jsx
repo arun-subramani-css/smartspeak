@@ -30,21 +30,14 @@ export class ErrorBoundary extends React.Component {
       return (
         <main className="max-w-container" style={{ padding: '64px 24px', textAlign: 'center' }}>
           <div className="pro-card" style={{ maxWidth: 520, margin: '0 auto', padding: '40px 32px' }}>
-            <div style={{
-              width: 56, height: 56, borderRadius: '50%',
-              background: '#fbefee', color: '#b3261e',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              margin: '0 auto 16px',
-            }}>
-              <AlertTriangle size={28} />
-            </div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: 8 }}>
+            <AlertTriangle size={24} strokeWidth={1.5} color="var(--bad)" style={{ marginBottom: 12 }} />
+            <h1 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>
               Something went wrong
             </h1>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 4 }}>
               The app hit an unexpected error while displaying this page.
             </p>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 20 }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
               Your uploaded videos and past reports are safe.
             </p>
             <button className="btn-primary" onClick={this.handleReload}>
@@ -55,7 +48,7 @@ export class ErrorBoundary extends React.Component {
               <pre style={{
                 marginTop: 20, padding: 12, textAlign: 'left',
                 background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
-                borderRadius: 8, fontSize: '0.72rem', color: '#b3261e',
+                borderRadius: 8, fontSize: 12, color: '#b3261e',
                 maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap',
               }}>
                 {String(this.state.error?.message || this.state.error)}

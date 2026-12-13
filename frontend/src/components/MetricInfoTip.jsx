@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, ChevronDown, ChevronUp } from 'lucide-react';
 
 /**
  * MetricInfoTip — a small information icon next to a metric title that
@@ -88,7 +88,7 @@ export function MetricInfoTip({ title, children, formula, limitation }) {
                   border: 'none',
                   padding: '2px 0',
                   color: '#cdd8e6',
-                  fontSize: '0.7rem',
+                  fontSize: 12,
                   fontWeight: 600,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -96,7 +96,7 @@ export function MetricInfoTip({ title, children, formula, limitation }) {
                   gap: '4px',
                 }}
               >
-                Details {detailsOpen ? '▴' : '▾'}
+                Details {detailsOpen ? <ChevronUp size={12} strokeWidth={1.5} /> : <ChevronDown size={12} strokeWidth={1.5} />}
               </button>
               <div
                 className="tip-details-content"

@@ -54,15 +54,15 @@ const fmt = (s) => {
 
 const bigButton = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-  width: '100%', minHeight: 56, padding: '14px 18px', borderRadius: 12,
-  fontSize: '1rem', fontWeight: 600, cursor: 'pointer', border: 'none',
+  width: '100%', minHeight: 52, padding: '12px 16px', borderRadius: 10,
+  fontSize: 16, fontWeight: 500, cursor: 'pointer', border: 'none',
 };
 
 const cardStyle = {
-  background: 'var(--bg-subtle)',
+  background: 'var(--bg-surface)',
   border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-lg)',
-  padding: '24px 18px',
+  padding: '24px 16px',
 };
 
 export function PhonePair({ token }) {
@@ -308,31 +308,31 @@ export function PhonePair({ token }) {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '32px 16px 48px' }}>
-      <div style={{ textAlign: 'center', marginBottom: 20 }}>
-        <div style={{
-          width: 52, height: 52, borderRadius: '50%', background: 'var(--accent-light)',
-          color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Smartphone size={24} />
-        </div>
-        <h1 style={{ fontSize: '1.3rem', fontWeight: 600, marginTop: 10 }}>SmartSpeak</h1>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Record your practice take on this phone</p>
+      <div style={{ width: '100%', maxWidth: 460, marginBottom: 24 }}>
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true"><Smartphone size={14} strokeWidth={2} /></span>
+          <span>SmartSpeak</span>
+        </span>
+        <h1 style={{ fontSize: 24, fontWeight: 600, marginTop: 20 }}>Record on this phone</h1>
+        <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginTop: 4 }}>
+          Your take goes straight to the laptop that showed the QR code.
+        </p>
       </div>
 
       <div style={{ ...cardStyle, width: '100%', maxWidth: 460 }} aria-live="polite">
         {phase === 'checking' && (
-          <p style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: '0.92rem', color: 'var(--text-secondary)', padding: '12px 0' }}>
+          <p style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 15, color: 'var(--text-secondary)', padding: '12px 0' }}>
             <Loader2 size={16} className="animate-spin" /> Checking your pairing code…
           </p>
         )}
 
         {(phase === 'invalid' || phase === 'expired') && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={34} color="#9a5a06" style={{ marginBottom: 10 }} />
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 6 }}>
+            <AlertTriangle size={24} strokeWidth={1.5} color="#9a5a06" style={{ marginBottom: 8 }} />
+            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
               {phase === 'expired' ? 'This pairing code has expired' : 'This pairing code is no longer valid'}
             </h2>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               {phase === 'expired'
                 ? 'Codes last 10 minutes. On the laptop, tap "Regenerate QR" and scan the new code.'
                 : 'The code was cancelled or already used. On the laptop, tap "Regenerate QR" and scan the new code.'}
@@ -342,9 +342,9 @@ export function PhonePair({ token }) {
 
         {phase === 'success' && (
           <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <CheckCircle2 size={40} color="#1d7348" style={{ marginBottom: 10 }} />
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 6 }}>Uploaded!</h2>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <CheckCircle2 size={24} strokeWidth={1.5} color="#1d7348" style={{ marginBottom: 8 }} />
+            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Uploaded</h2>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               You can close this page — your report is opening on the laptop.
             </p>
           </div>
@@ -352,8 +352,8 @@ export function PhonePair({ token }) {
 
         {phase === 'error' && (
           <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <AlertTriangle size={30} color="#b3261e" style={{ marginBottom: 10 }} />
-            <p role="alert" style={{ fontSize: '0.9rem', color: '#b3261e', marginBottom: 16 }}>{errorMsg}</p>
+            <AlertTriangle size={24} strokeWidth={1.5} color="#b3261e" style={{ marginBottom: 8 }} />
+            <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginBottom: 16 }}>{errorMsg}</p>
             <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={handleRetry}>
               <RefreshCw size={17} />
               Retry
@@ -364,14 +364,14 @@ export function PhonePair({ token }) {
         {(phase === 'ready' || phase === 'recording') && mode === 'recorder' && (
           <div style={{ background: '#16181c', borderRadius: 14, padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span style={{ color: '#e3e6ea', fontSize: '0.85rem', fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span style={{ color: '#e3e6ea', fontSize: 14, fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center' }}>
                 {phase === 'recording' && (
                   <span className="animate-pulse-soft" style={{ width: 9, height: 9, borderRadius: '50%', background: '#b3261e', display: 'inline-block' }} />
                 )}
                 {phase === 'recording' ? 'Recording…' : 'Front camera ready'}
               </span>
               <span style={{
-                fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 600,
+                fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 600,
                 color: phase === 'recording' ? '#b3261e' : '#6f7680',
                 background: 'rgba(255,255,255,0.08)', padding: '2px 10px', borderRadius: 6,
               }}>
@@ -401,7 +401,7 @@ export function PhonePair({ token }) {
               )}
             </div>
 
-            <p style={{ textAlign: 'center', color: '#6f7680', fontSize: '0.75rem', margin: '10px 4px 2px' }}>
+            <p style={{ textAlign: 'center', color: '#6f7680', fontSize: 13, margin: '10px 4px 2px' }}>
               Nothing uploads until you stop and tap Upload.
             </p>
           </div>
@@ -441,10 +441,10 @@ export function PhonePair({ token }) {
             />
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: '0.85rem', color: '#b3261e', marginTop: 12 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginTop: 12 }}>{errorMsg}</p>
             )}
 
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 14, textAlign: 'center', lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 14, textAlign: 'center', lineHeight: 1.5 }}>
               Opens your camera app — no browser permission needed. You'll confirm
               before anything uploads. Keep takes under a few minutes (500 MB limit).
             </p>
@@ -453,7 +453,7 @@ export function PhonePair({ token }) {
 
         {phase === 'review' && file && (
           <div>
-            <p style={{ fontSize: '0.92rem', fontWeight: 600, marginBottom: 10 }}>Ready to upload</p>
+            <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 10 }}>Ready to upload</p>
             <div style={{
               display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
               background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
@@ -461,17 +461,17 @@ export function PhonePair({ token }) {
             }}>
               <Camera size={20} color="var(--accent)" />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {file.name}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                   {(file.size / (1024 * 1024)).toFixed(1)} MB
                 </div>
               </div>
             </div>
 
             {errorMsg && (
-              <p role="alert" style={{ fontSize: '0.85rem', color: '#b3261e', marginBottom: 10 }}>{errorMsg}</p>
+              <p role="alert" style={{ fontSize: 14, color: '#b3261e', marginBottom: 10 }}>{errorMsg}</p>
             )}
 
             <button type="button" style={{ ...bigButton, background: 'var(--accent)', color: '#fff' }} onClick={() => startUpload(file)}>
@@ -486,7 +486,7 @@ export function PhonePair({ token }) {
               <RefreshCw size={17} />
               Discard and try again
             </button>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>
               The video stays on your local network — it goes straight to the laptop.
             </p>
           </div>
@@ -494,7 +494,7 @@ export function PhonePair({ token }) {
 
         {phase === 'uploading' && (
           <div style={{ padding: '10px 0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 8 }}>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center', color: 'var(--text-secondary)' }}>
                 <Loader2 size={16} className="animate-spin" color="var(--accent)" />
                 Uploading to the laptop…
@@ -507,7 +507,7 @@ export function PhonePair({ token }) {
                 background: 'var(--accent)', transition: 'width 0.2s ease',
               }} />
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 10, textAlign: 'center' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10, textAlign: 'center' }}>
               Keep this page open until it finishes.
             </p>
           </div>

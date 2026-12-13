@@ -61,17 +61,17 @@ function CueRow({ c }) {
       data-testid={`tension-cue-${c.cue}`}
       style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) 70px minmax(90px, 1.2fr) 70px', gap: 10, alignItems: 'center', padding: '6px 0' }}
     >
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
         {meta.label}
         <MetricInfoTip title={meta.label}>{meta.help}</MetricInfoTip>
       </span>
-      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: 14, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
         {fmt(c.value, meta.unit)}
       </span>
       <span aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
         <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: frac > 0.66 ? '#b3261e' : frac > 0.33 ? '#9a5a06' : '#1d7348' }} />
       </span>
-      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
         {missing ? 'n/a' : `${c.points} / ${c.max_points}`}
       </span>
     </li>
@@ -97,7 +97,7 @@ export function VocalTensionCard({ stress }) {
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
-          <h3 id="vocal-tension-heading" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <h3 id="vocal-tension-heading" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>
             <Mic size={16} color="var(--accent)" />
             Vocal Tension
             <MetricInfoTip
@@ -108,16 +108,16 @@ export function VocalTensionCard({ stress }) {
               Reads nervous-sounding cues in your voice: pitch and loudness wobble, a climbing pitch, a flat range and pace swings. 0 is calm, 100 is very tense.
             </MetricInfoTip>
           </h3>
-          <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
             Shown for coaching only — not part of the SmartSpeak Index. Lower is calmer.
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <strong style={{ fontSize: '1.6rem', fontWeight: 600, color: level.color, fontVariantNumeric: 'tabular-nums' }}>
+          <strong style={{ fontSize: 24, fontWeight: 600, color: level.color, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(stress.vocal_tension_score)}
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>/100</span>
+            <span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 600 }}>/100</span>
           </strong>
-          <span style={{ padding: '4px 10px', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600, color: level.color, background: level.tint, border: `1px solid ${level.border}` }}>
+          <span style={{ padding: '4px 10px', borderRadius: 6, fontSize: 13, fontWeight: 600, color: level.color, background: level.tint, border: `1px solid ${level.border}` }}>
             {level.label}
           </span>
         </div>
@@ -129,9 +129,9 @@ export function VocalTensionCard({ stress }) {
 
       {visualCues.length > 0 && (
         <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Body language that often comes with nerves:</span>
+          <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Body language that often comes with nerves:</span>
           {visualCues.map((v) => (
-            <span key={v.cue} style={{ fontSize: '0.75rem', padding: '3px 9px', borderRadius: 6, background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
+            <span key={v.cue} style={{ fontSize: 13, padding: '3px 9px', borderRadius: 6, background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
               {v.label}
             </span>
           ))}
@@ -142,13 +142,13 @@ export function VocalTensionCard({ stress }) {
         type="button"
         onClick={() => setShowMath((s) => !s)}
         aria-expanded={showMath}
-        style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'var(--accent)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+        style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'var(--accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
       >
         {showMath ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         How is this calculated?
       </button>
       {showMath && (
-        <div style={{ marginTop: 8, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           <p style={{ margin: '0 0 6px' }}>
             Each cue earns points on a straight line between its calm and tense values, up to its maximum.
             {' '}<code>{breakdown.formula}</code> = 100 × {breakdown.raw_points} / {breakdown.available_max_points}.
