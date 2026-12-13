@@ -9,7 +9,9 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30000,
   fullyParallel: true,
-  reporter: [['list']],
+  // On CI the github reporter also writes each failure as an annotation on
+  // the run, readable without signing in to GitHub.
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: 'http://127.0.0.1:4173',
     channel: process.env.E2E_CHANNEL || 'chrome',
