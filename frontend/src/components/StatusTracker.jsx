@@ -13,6 +13,7 @@ import { humanizeMistakeDescription } from './mistakeText';
 import { ScoreBreakdownPanel } from './ScoreBreakdownPanel';
 import { PreviousSessionStrip } from './PreviousSessionStrip';
 import { MetricInfoTip } from './MetricInfoTip';
+import { VocalTensionCard } from './VocalTensionCard';
 
 // Grace period before the client re-triggers fusion for a session that is
 // stuck at ready_for_fusion (e.g. the server restarted mid-pipeline). The
@@ -870,6 +871,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 {/* "How is this calculated?" — directly below the score and
                     component breakdown, same section, rendered once. */}
                 <ScoreBreakdownPanel breakdown={breakdown} />
+
+                {/* Vocal tension: informational, never part of the index. */}
+                <VocalTensionCard stress={fusionReport.stress_analysis} />
 
                 {/* Behavioral Cues & Feedback */}
                 {fusionReport.mistakes && fusionReport.mistakes.length > 0 && (() => {

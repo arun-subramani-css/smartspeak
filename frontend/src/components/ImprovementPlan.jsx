@@ -23,6 +23,7 @@ const LABELS = {
   posture: 'Posture',
   gestures: 'Hand gestures',
   head_movement: 'Head movement',
+  vocal_tension: 'Vocal tension',
 };
 
 const TARGETS = {
@@ -34,6 +35,7 @@ const TARGETS = {
   posture: { min: 90, max: 100, higherIsBetter: true },
   gestures: { min: 15, max: 60, higherIsBetter: false, band: true },
   head_movement: { min: 80, max: 100, higherIsBetter: true },
+  vocal_tension: { min: 0, max: 30, higherIsBetter: false },
 };
 
 const fmtValue = (metric, v) => {
@@ -41,6 +43,7 @@ const fmtValue = (metric, v) => {
   if (metric === 'wpm') return `${Math.round(Number(v))} WPM`;
   if (metric === 'fillers' || metric === 'repetitions') return `${Math.round(Number(v))}`;
   if (metric === 'pauses') return `${Number(v).toFixed(1)}s`;
+  if (metric === 'vocal_tension') return `${Math.round(Number(v))}/100`;
   return `${Math.round(Number(v))}%`;
 };
 

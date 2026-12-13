@@ -719,6 +719,27 @@ async def process_speech_analysis_session(session_id: str) -> bool:
         valid_probs = [w.probability for w in words if w.probability is not None]
         avg_confidence = round(sum(valid_probs) / len(valid_probs), 4) if valid_probs else None
 
+        # Vocal tension indicator: informational, failure-safe. A problem here
+        # must never fail the speech pass.
+        vocal_stress = None
+        try:
+            from app.services.vocal_stress import analyze_vocal_stress
+            # Prefer the unfiltered copy: the denoised audio inflates jitter.
+            raw_audio = audio_path.with_name("audio_raw.wav")
+            stress_audio = raw_audio if raw_audio.exists() else audio_path
+            vocal_stress = await loop.run_in_executor(
+                None,
+                lambda: analyze_vocal_stress(
+                    stress_audio,
+                    [w.model_dump() for w in words],
+                    [w.model_dump() for w in (wpm_data.windowed_wpm or [])],
+                ),
+            )
+            if vocal_stress:
+                vocal_stress["audio_source"] = "raw" if stress_audio == raw_audio else "enhanced"
+        except Exception as exc:
+            logger.warning(f"[{session_id}] Vocal stress estimation failed; continuing without it: {exc}")
+
         analysis_result = SpeechAnalysisResult(
             transcript_text=transcript_text,
             words=words,
@@ -736,6 +757,7 @@ async def process_speech_analysis_session(session_id: str) -> bool:
             wpm_window_step_seconds=settings.WPM_WINDOW_STEP_SECONDS,
             filler_vocabulary=list(settings.FILLER_WORDS),
             whisper_model=settings.WHISPER_MODEL,
+            vocal_stress=vocal_stress,
         )
 
         speech_dict = analysis_result.model_dump(mode="json")

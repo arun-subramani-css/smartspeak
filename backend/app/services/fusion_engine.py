@@ -69,8 +69,9 @@ from app.models.session import (
     MistakeItem,
     SessionStatus,
 )
-from app.services.improvement_plan import compute_improvement_plan, pick_focus_goal
+from app.services.improvement_plan import build_tension_action, compute_improvement_plan, pick_focus_goal
 from app.services.delivery_dynamics import compute_delivery_dynamics
+from app.services.vocal_stress import build_stress_analysis
 from app.services.rewrite_engine import generate_rewrites
 
 logger = logging.getLogger("smartspeak.fusion_engine")
@@ -1160,6 +1161,17 @@ def generate_fusion_report_sync(
     focus_goal = pick_focus_goal(improvement_plan)
     delivery_dynamics = compute_delivery_dynamics(speech_analysis)
 
+    # Vocal tension: shown beside the index, never scored. Its drill is added
+    # after the focus goal is chosen so it never displaces a scored metric.
+    stress_analysis = {}
+    try:
+        stress_analysis = build_stress_analysis(speech_analysis, visual_analysis)
+    except Exception as exc:
+        logger.warning(f"Stress analysis failed; continuing without it: {exc}")
+    tension_action = build_tension_action(stress_analysis)
+    if tension_action:
+        improvement_plan = [*improvement_plan, tension_action]
+
     # AI rewrites of flagged speech segments. Purely additive and failure-safe:
     # any problem here degrades to an empty list, never a failed report.
     rewrites = []
@@ -1183,6 +1195,7 @@ def generate_fusion_report_sync(
         delivery_dynamics=delivery_dynamics,
         rewrites=rewrites,
         score_breakdown=scores.get("score_breakdown", {}),
+        stress_analysis=stress_analysis,
         analyzed_at=datetime.now(timezone.utc)
     )
 

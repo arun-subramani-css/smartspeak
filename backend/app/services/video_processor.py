@@ -180,6 +180,22 @@ async def process_video_session(session_id: str) -> bool:
             logger.error(f"[{session_id}] FFmpeg audio extraction failed: {err_msg}")
             raise RuntimeError(f"FFmpeg audio extraction failed: {err_msg[-300:]}")
 
+        # Unfiltered copy for the vocal tension indicator. The denoiser above
+        # helps Whisper but adds frame-to-frame artifacts that roughly triple
+        # measured jitter, so voice acoustics are read from raw audio. Optional:
+        # a failure here only means vocal_stress falls back to audio.wav.
+        raw_audio_path = session_processed_dir / "audio_raw.wav"
+
+        def _run_raw_audio_ffmpeg():
+            return subprocess.run(
+                [ffmpeg_bin, "-y", "-i", str(staging_file), "-vn", "-ac", "1",
+                 "-ar", "16000", "-c:a", "pcm_s16le", str(raw_audio_path)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            ).returncode
+
+        if await loop.run_in_executor(None, _run_raw_audio_ffmpeg) != 0:
+            logger.warning(f"[{session_id}] Raw audio copy for vocal analysis failed; continuing without it.")
+
         # Step 2: Extract Video Frames (FFmpeg fast extraction with OpenCV fallback)
         sample_rate = max(0.1, settings.FRAME_SAMPLE_RATE_FPS)
         logger.info(f"[{session_id}] Extracting frames with FFmpeg at {sample_rate} fps...")

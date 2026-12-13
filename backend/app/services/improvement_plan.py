@@ -280,7 +280,42 @@ METRIC_LABELS = {
     "posture": "Posture",
     "gestures": "Hand gestures",
     "head_movement": "Head movement",
+    "vocal_tension": "Vocal tension",
 }
+
+
+def build_tension_action(stress_analysis: Optional[Dict[str, Any]]) -> Optional[ImprovementAction]:
+    """Breathing/pitch-anchoring drill when the vocal tension level is elevated.
+
+    Informational metric: the caller appends it after the focus goal is
+    picked, so it never displaces a scored metric or becomes the focus goal.
+    """
+    if not stress_analysis or stress_analysis.get("level") != "elevated":
+        return None
+    score = float(stress_analysis.get("vocal_tension_score") or 0.0)
+    contributions = (stress_analysis.get("breakdown") or {}).get("contributions") or []
+    scored = [c for c in contributions if c.get("points")]
+    top = max(scored, key=lambda c: c["points"]) if scored else None
+    reason = {
+        "jitter": "your pitch wobbled more than usual",
+        "shimmer": "your loudness wavered from moment to moment",
+        "pitch_rise": "your voice climbed in pitch as you went on",
+        "narrow_range": "your pitch range narrowed and went flat",
+        "pace_swings": "your pace kept speeding up and slowing down",
+    }.get(top["cue"] if top else "", "several tension cues stacked up")
+    drill = (
+        f"Vocal tension scored {score:.0f}/100 — {reason}. Before your next take, "
+        "do 4 slow breaths (4s in, 6s out), then say your first line at a low, "
+        "comfortable pitch and return to that pitch at the start of every new point."
+    )
+    return ImprovementAction(
+        metric="vocal_tension",
+        title="Settle your voice with paced breathing",
+        drill=drill,
+        severity=round(min(100.0, score), 1),
+        current_value=round(score, 1),
+        target_value=30.0,
+    )
 
 
 def compute_improvement_plan(

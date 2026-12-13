@@ -75,6 +75,9 @@ class SpeechAnalysisResult(BaseModel):
     # Additive: legacy documents read as None/empty.
     filler_vocabulary: list[str] = []
     whisper_model: str | None = None
+    # Vocal tension indicator (app/services/vocal_stress.py). None on legacy
+    # documents or when there was too little voiced speech to estimate it.
+    vocal_stress: dict | None = None
 
 
 # --- Visual Analysis Models ---
@@ -307,6 +310,9 @@ class FusionReportResult(BaseModel):
     # Produced by fusion_engine.compute_composite_scores — the frontend only
     # renders it, so there is exactly one scoring implementation.
     score_breakdown: dict = {}
+    # Vocal tension indicator plus corroborating non-verbal cues. Informational
+    # only: never part of smartspeak_index. Empty for legacy sessions.
+    stress_analysis: dict = {}
     analyzed_at: datetime
 
 
