@@ -26,9 +26,18 @@ export { rewriteFor, formatTimeMSS, groupFeedbackItems } from './report/shared';
 // normal auto-chain gets this long before we assume it was lost.
 const FUSION_RETRY_GRACE_MS = 5000;
 // AI rewrites are generated in the background after the report itself is
-// served; poll for at most ~30s (T5 inference typically lands in ~13s).
+// served; poll for at most ~2 min (a long take on a laptop CPU needs about one).
 const REWRITE_POLL_MS = 2500;
-const MAX_REWRITE_POLLS = 12;
+const MAX_REWRITE_POLLS = 48;
+// Every status before the report exists. Analysis results appear as they
+// finish, so the page must say that the score is still on its way.
+const UNFINISHED = new Set([
+  'uploaded', 'processing', 'processed', 'speech_analysis_complete',
+  'visual_analysis_complete', 'ready_for_fusion',
+]);
+// One analysis can fail while the other finishes and moves the status on, so
+// a recorded error on an unfinished session also means it has failed.
+const hasFailed = (s) => Boolean(s) && (s.status === 'failed' || (UNFINISHED.has(s.status) && Boolean(s.error_reason)));
 
 /**
  * ReportWorkspace — two columns (video and details pinned left) while a
@@ -190,7 +199,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   useEffect(() => {
     doneRef.current = Boolean(
       sessionMissing ||
-      (statusData && (statusData.status === 'fusion_complete' || statusData.status === 'failed')) ||
+      (statusData && (statusData.status === 'fusion_complete' || hasFailed(statusData))) ||
       (statusData?.has_fusion_report && fusionReport),
     );
   }, [statusData, fusionReport, sessionMissing]);
@@ -325,7 +334,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             {statusData?.original_filename || 'Session report'}
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
-            {statusData && getStatusBadge(statusData.status)}
+            {statusData && getStatusBadge(hasFailed(statusData) ? 'failed' : statusData.status)}
             {uploadedLabel && <span className="num" style={{ fontSize: 14, color: 'var(--text-muted)' }}>{uploadedLabel}</span>}
           </div>
         </div>
@@ -387,21 +396,22 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
         {statusData && (
           <div>
             {/* Session banner stays visible while processing; metadata only once done */}
-            {statusData.status === 'processing' && (() => {
+            {UNFINISHED.has(statusData.status) && !hasFailed(statusData) && !fusionReport && (() => {
+              const scoring = statusData.status === 'ready_for_fusion';
               const stageLabels = {
                 processing: 'Extracting audio and video frames',
                 analyzing: 'Analyzing speech and body language',
-                fusion: 'Building your report',
+                fusion: 'Calculating your score and notes',
               };
               const bars = [
                 { key: 'speech_progress', label: 'Speech', data: statusData.speech_progress },
                 { key: 'visual_progress', label: 'Visual', data: statusData.visual_progress },
-              ].filter((b) => b.data && typeof b.data.percent === 'number');
+              ].filter((b) => !scoring && b.data && typeof b.data.percent === 'number');
               return (
-                <div className="panel" style={{ padding: '16px 20px', marginBottom: 24 }}>
-                  <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: bars.length ? 12 : 0 }}>
+                <div className="panel" data-testid="report-progress" style={{ padding: '16px 20px', marginBottom: 24 }}>
+                  <div role="status" style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: bars.length ? 12 : 0 }}>
                     <RefreshCw size={16} strokeWidth={1.5} className="animate-spin" color="var(--text-muted)" />
-                    <span>{stageLabels[statusData.progress_stage] || 'Processing your video'}</span>
+                    <span>{stageLabels[scoring ? 'fusion' : statusData.progress_stage] || 'Processing your video'}</span>
                   </div>
                   {bars.map(({ key, label, data }) => (
                     <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
@@ -428,7 +438,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
             })()}
 
             {/* Error Banner */}
-            {statusData.status === 'failed' && (
+            {hasFailed(statusData) && (
               <div style={{
                 padding: '18px',
                 background: 'var(--bad-bg)',

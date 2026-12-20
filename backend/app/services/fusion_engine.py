@@ -1149,9 +1149,9 @@ def generate_fusion_report_sync(
 ) -> FusionReportResult:
     """Synchronously creates the complete FusionReportResult.
 
-    include_rewrites=False skips T5 rewrite generation (the GET path uses it
-    and hands rewrites to a background task instead); the background
-    pipeline keeps the default so behavior there is unchanged.
+    include_rewrites=False skips T5 rewrite generation. The pipeline and the
+    GET path both use it and attach the rewrites later through
+    generate_rewrites_task.
     """
     mistakes = detect_mistakes(speech_analysis, visual_analysis)
     scores = compute_composite_scores(speech_analysis, visual_analysis, confidence_analysis)
@@ -1200,11 +1200,54 @@ def generate_fusion_report_sync(
     )
 
 
+# --- Background rewrite generation (after the report is stored) -------------------
+async def generate_rewrites_task(session_id: str) -> None:
+    """Generate the AI rewrites for a stored report off the request path.
+
+    T5 model load + inference costs tens of seconds; the report itself
+    (scores, mistakes, plan) is already persisted, so clients get it
+    immediately and pick the rewrites up on a later poll (the session keeps
+    `rewrites_pending=True` while this runs). Always clears the flag so a
+    failed/empty run can't wedge clients in a polling loop.
+    """
+    sessions_col = Database.get_collection("sessions")
+    try:
+        doc = await sessions_col.find_one({"session_id": session_id})
+        if not doc or not doc.get("fusion_report"):
+            return
+        speech = doc.get("speech_analysis")
+        fusion = dict(doc["fusion_report"])
+        mistakes = [m if isinstance(m, dict) else m for m in fusion.get("mistakes", [])]
+        rewrites = []
+        if speech is not None:
+            from app.services.rewrite_engine import generate_rewrites
+            mistake_items = [MistakeItem(**m) for m in mistakes]
+            # T5 inference: must not run on the event loop.
+            rewrites = await asyncio.to_thread(generate_rewrites, speech, mistake_items)
+        fusion["rewrites"] = [r.model_dump(mode="json") for r in rewrites]
+        await sessions_col.update_one(
+            {"session_id": session_id},
+            {"$set": {"fusion_report": fusion, "rewrites_pending": False}},
+        )
+        logger.info("Rewrites attached for session %s (%d items).", session_id, len(rewrites))
+    except Exception:
+        logger.exception("Background rewrite generation failed for %s.", session_id)
+        try:
+            await sessions_col.update_one(
+                {"session_id": session_id}, {"$set": {"rewrites_pending": False}}
+            )
+        except Exception:
+            pass
+
+
 async def process_fusion_session(session_id: str) -> bool:
     """
     Background orchestrator that loads the session document from MongoDB,
     generates the Feature Fusion and Mistake Detection report,
     and updates session status to FUSION_COMPLETE.
+
+    The report is stored without the AI rewrites first: scoring takes well
+    under a second, T5 can take a minute, and the score must not wait for it.
     """
     logger.info(f"[{session_id}] Starting Feature Fusion & Mistake Detection engine...")
     sessions_col = Database.get_collection("sessions")
@@ -1231,6 +1274,7 @@ async def process_fusion_session(session_id: str) -> bool:
             generate_fusion_report_sync,
             speech_analysis, visual_analysis, confidence_analysis,
             previous_focus_goal=previous_focus_goal,
+            include_rewrites=False,
         )
         fusion_dict = fusion_result.model_dump(mode="json")
 
@@ -1241,7 +1285,8 @@ async def process_fusion_session(session_id: str) -> bool:
                     "fusion_report": fusion_dict,
                     "status": SessionStatus.FUSION_COMPLETE,
                     "error_reason": None,
-                    "progress_stage": "done"
+                    "progress_stage": "done",
+                    "rewrites_pending": speech_analysis is not None,
                 },
                 "$unset": {"speech_progress": "", "visual_progress": ""}
             }
@@ -1255,6 +1300,8 @@ async def process_fusion_session(session_id: str) -> bool:
             f"  -> ML Confidence Score: {fusion_result.ml_confidence_score}/100\n"
             f"  -> Total Mistakes Detected: {len(fusion_result.mistakes)}"
         )
+        if speech_analysis is not None:
+            await generate_rewrites_task(session_id)  # never raises
         return True
 
     except Exception as exc:

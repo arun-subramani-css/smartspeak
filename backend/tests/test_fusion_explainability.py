@@ -542,3 +542,31 @@ def test_fusion_get_still_400_before_analyses_exist(client, mock_mongodb):
     resp = client.get("/api/v1/sessions/not-ready/fusion-report")
     assert resp.status_code == 400
     assert "Analysis must complete first" in resp.json()["detail"]
+
+
+def test_pipeline_stores_score_before_rewrites(mock_mongodb, monkeypatch):
+    """The score must be readable while the slow T5 rewrites still run."""
+    import asyncio
+
+    from app.services.fusion_engine import process_fusion_session
+
+    session_id = _seed_ready_session(mock_mongodb)
+    seen = {}
+
+    def fake_rewrites(speech, mistakes):
+        doc = mock_mongodb.docs[session_id]
+        seen["status"] = doc["status"]
+        seen["index"] = doc["fusion_report"]["smartspeak_index"]
+        seen["pending"] = doc["rewrites_pending"]
+        raise RuntimeError("T5 unavailable")
+
+    monkeypatch.setattr("app.services.rewrite_engine.generate_rewrites", fake_rewrites)
+
+    assert asyncio.run(process_fusion_session(session_id)) is True
+    assert seen["status"] == "fusion_complete"
+    assert seen["index"] > 0
+    assert seen["pending"] is True
+    # A failed rewrite run leaves the report intact and clears the flag.
+    stored = mock_mongodb.docs[session_id]
+    assert stored["status"] == "fusion_complete"
+    assert stored["rewrites_pending"] is False

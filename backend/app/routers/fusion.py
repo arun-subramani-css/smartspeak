@@ -7,12 +7,12 @@ from app.db.database import Database
 from app.models.session import (
     FusionReportResponse,
     FusionReportResult,
-    MistakeItem,
     SessionStatus,
 )
 from app.services.fusion_engine import (
     compute_composite_scores,
     generate_fusion_report_sync,
+    generate_rewrites_task,
     get_previous_focus_goal,
     process_fusion_session,
 )
@@ -32,46 +32,6 @@ _fusion_locks: Dict[str, asyncio.Lock] = {}
 
 def _lock_for(session_id: str) -> asyncio.Lock:
     return _fusion_locks.setdefault(session_id, asyncio.Lock())
-
-
-# --- Background rewrite generation (never on the GET path) -------------------
-async def _generate_rewrites_task(session_id: str) -> None:
-    """Generate the AI rewrites for a stored report off the request path.
-
-    T5 model load + inference costs tens of seconds; the report itself
-    (scores, mistakes, plan) is already persisted, so clients get it
-    immediately and pick the rewrites up on a later poll (the session keeps
-    `rewrites_pending=True` while this runs). Always clears the flag so a
-    failed/empty run can't wedge clients in a polling loop.
-    """
-    sessions_col = Database.get_collection("sessions")
-    try:
-        doc = await sessions_col.find_one({"session_id": session_id})
-        if not doc or not doc.get("fusion_report"):
-            return
-        speech = doc.get("speech_analysis")
-        fusion = dict(doc["fusion_report"])
-        mistakes = [m if isinstance(m, dict) else m for m in fusion.get("mistakes", [])]
-        rewrites = []
-        if speech is not None:
-            from app.services.rewrite_engine import generate_rewrites
-            mistake_items = [MistakeItem(**m) for m in mistakes]
-            # T5 inference: must not run on the event loop.
-            rewrites = await asyncio.to_thread(generate_rewrites, speech, mistake_items)
-        fusion["rewrites"] = [r.model_dump(mode="json") for r in rewrites]
-        await sessions_col.update_one(
-            {"session_id": session_id},
-            {"$set": {"fusion_report": fusion, "rewrites_pending": False}},
-        )
-        logger.info("Rewrites attached for session %s (%d items).", session_id, len(rewrites))
-    except Exception:
-        logger.exception("Background rewrite generation failed for %s.", session_id)
-        try:
-            await sessions_col.update_one(
-                {"session_id": session_id}, {"$set": {"rewrites_pending": False}}
-            )
-        except Exception:
-            pass
 
 
 @router.get("/{session_id}/fusion-report", response_model=FusionReportResponse)
@@ -154,7 +114,7 @@ async def get_fusion_report(
                 await sessions_col.update_one({"session_id": session_id}, {"$set": update})
 
             if schedule_rewrites:
-                background_tasks.add_task(_generate_rewrites_task, session_id)
+                background_tasks.add_task(generate_rewrites_task, session_id)
 
             report = FusionReportResult(**(fusion_data if not grafts else {**fusion_data, **grafts}))
             return FusionReportResponse(
@@ -200,7 +160,7 @@ async def get_fusion_report(
                 {"$set": update},
             )
             if rewrites_pending:
-                background_tasks.add_task(_generate_rewrites_task, session_id)
+                background_tasks.add_task(generate_rewrites_task, session_id)
 
             return FusionReportResponse(
                 session_id=session["session_id"],

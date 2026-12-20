@@ -234,6 +234,30 @@ describe('Report fetch policy (A4.5/4.6)', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/fusion-report'))).toHaveLength(0);
   });
 
+  it('says the score is still being calculated until the report exists', async () => {
+    vi.useFakeTimers();
+    global.fetch = policyFetch([readyStatus, statusFor('s1')]);
+
+    render(<StatusTracker sessionId="s1" onReset={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByTestId('report-progress')).toHaveTextContent('Calculating your score and notes');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
+  });
+
+  it('shows a failure, not endless progress, when one analysis failed', async () => {
+    vi.useFakeTimers();
+    global.fetch = policyFetch([statusFor('s1', {
+      status: 'visual_analysis_complete', has_fusion_report: false, error_reason: 'Speech Analysis Error: boom',
+    })]);
+
+    render(<StatusTracker sessionId="s1" onReset={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByText(/Speech Analysis Error: boom/)).toBeInTheDocument();
+    expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
+  });
+
   it('fetches the report only after fusion_complete, exactly once', async () => {
     vi.useFakeTimers();
     const fetchMock = policyFetch([readyStatus, readyStatus, statusFor('s1')]);
