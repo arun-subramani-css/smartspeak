@@ -105,7 +105,54 @@ def classify_filler_context(word_text: str, pos_tag: str, surrounding_text: str 
     return False
 
 
+# Copies in a row that no speaker produces: below these it may be a stutter or
+# a deliberate "me, me, me", above them Whisper is stuck in a loop.
+LOOP_MIN_WORD_COPIES = 6
+LOOP_MIN_PHRASE_COPIES = 5
+
+
+def collapse_transcription_loops(words: List[WordTimestamp]) -> List[WordTimestamp]:
+    """Keep one copy of a word or phrase that Whisper hallucinated many times.
+
+    On unclear audio Whisper can repeat one phrase dozens of times. Those words
+    were never spoken, and would count as repetitions, fillers and pace.
+    """
+    tokens = [clean_text(w.word) for w in words]
+    n = len(tokens)
+    keep: List[WordTimestamp] = []
+    i = 0
+    while i < n:
+        skip_to = None
+        for size in range(1, 13):
+            phrase = tokens[i : i + size]
+            if len(phrase) < size or not any(phrase):
+                continue
+            copies = 1
+            while tokens[i + copies * size : i + (copies + 1) * size] == phrase:
+                copies += 1
+            if copies >= (LOOP_MIN_WORD_COPIES if size == 1 else LOOP_MIN_PHRASE_COPIES):
+                keep.extend(words[i : i + size])
+                skip_to = i + copies * size
+                break
+        if skip_to is None:
+            keep.append(words[i])
+            i += 1
+        else:
+            i = skip_to
+    return keep
+
+
 def transcribe_audio_sync(audio_path: Path, model_name: str, progress_cb=None) -> Tuple[str, List[WordTimestamp]]:
+    """Transcribe and clean up: returns (transcript text, timed words)."""
+    text, words = _run_transcription(audio_path, model_name, progress_cb=progress_cb)
+    cleaned = collapse_transcription_loops(words)
+    if len(cleaned) == len(words):
+        return text, words
+    logger.warning("Dropped %d looped words from the transcript of %s.", len(words) - len(cleaned), audio_path.name)
+    return " ".join(w.word.strip() for w in cleaned), cleaned
+
+
+def _run_transcription(audio_path: Path, model_name: str, progress_cb=None) -> Tuple[str, List[WordTimestamp]]:
     """
     Transcribe audio, returning full text and word-level timestamps.
 

@@ -376,3 +376,28 @@ def test_stumbles_are_repetitions(sentence, phrase, count):
 
 def test_hesitations_are_fillers_not_repetitions():
     assert detect_repetitions(_words(["um", "um", "uh", "uh", "hello"])) == []
+
+
+def test_transcription_loops_collapse_to_one_copy():
+    from app.services.speech_analyzer import collapse_transcription_loops
+
+    looped = _words(["hello"] + ["my", "strength", "is", "to"] * 55 + ["help", "people"])
+    assert [w.word for w in collapse_transcription_loops(looped)] == \
+        ["hello", "my", "strength", "is", "to", "help", "people"]
+    assert len(collapse_transcription_loops(_words(["uh"] * 222 + ["so"]))) == 2
+
+
+def test_human_repeats_are_not_loops():
+    from app.services.speech_analyzer import collapse_transcription_loops
+
+    for tokens in (["me"] * 5 + ["first"], ["please", "don't", "call", "on", "me"] * 3, ["i", "i", "went"]):
+        assert len(collapse_transcription_loops(_words(tokens))) == len(tokens)
+
+
+def test_transcribe_rebuilds_text_after_a_loop(monkeypatch, tmp_path):
+    from app.services import speech_analyzer as sa
+
+    monkeypatch.setattr(sa, "_run_transcription", lambda *a, **k: ("raw", _words(["so"] + ["you", "know"] * 9 + ["yes"])))
+    text, words = sa.transcribe_audio_sync(tmp_path / "a.wav", "base")
+    assert text == "so you know yes"
+    assert len(words) == 4
