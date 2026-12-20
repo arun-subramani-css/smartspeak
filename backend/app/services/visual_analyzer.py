@@ -142,8 +142,18 @@ class _MappedLandmark:
         self.y = y
 
 
+# The 3D face model below has y pointing up and the nose pointing at the viewer;
+# the camera has y down and z away. This turn lines them up, so a face looking
+# straight at the camera measures 0 degrees instead of +/-180.
+_FACE_TO_CAMERA = np.diag([1.0, -1.0, -1.0])
+
+
 def _estimate_head_pose_from_landmarks(landmarks, img_w: int, img_h: int) -> Tuple[float, float, float]:
-    """Estimate pitch, yaw, roll from MediaPipe FaceMesh landmarks."""
+    """Estimate (pitch, yaw, roll) in degrees from MediaPipe FaceMesh landmarks.
+
+    All three are 0 for an upright face looking at the camera. Pitch is
+    negative when the face looks down and positive when it looks up.
+    """
     image_points = np.array([
         (landmarks[1].x * img_w, landmarks[1].y * img_h),
         (landmarks[152].x * img_w, landmarks[152].y * img_h),
@@ -163,30 +173,30 @@ def _estimate_head_pose_from_landmarks(landmarks, img_w: int, img_h: int) -> Tup
     ], dtype=np.float64)
 
     focal_length = img_w
-    center = (img_w / 2, img_h / 2)
     camera_matrix = np.array([
-        [focal_length, 0, center[0]],
-        [0, focal_length, center[1]],
+        [focal_length, 0, img_w / 2],
+        [0, focal_length, img_h / 2],
         [0, 0, 1]
     ], dtype=np.float64)
 
-    dist_coeffs = np.zeros((4, 1), dtype=np.float64)
-
-    success, rotation_vector, translation_vector = cv2.solvePnP(
-        model_points, image_points, camera_matrix, dist_coeffs, flags=cv2.SOLVEPNP_ITERATIVE
+    # Start from a face looking at the camera at a plausible distance. Without
+    # a starting point the solver can settle on an upside-down face when the
+    # face is small in the frame.
+    face_height = max(float(np.ptp(image_points[:, 1])), 1.0)
+    model_height = float(np.ptp(model_points[:, 1]))
+    start_rotation, _ = cv2.Rodrigues(_FACE_TO_CAMERA)
+    start_translation = np.array([[0.0], [0.0], [focal_length * model_height / face_height]])
+    success, rotation_vector, _translation = cv2.solvePnP(
+        model_points, image_points, camera_matrix, np.zeros((4, 1), dtype=np.float64),
+        start_rotation, start_translation, True, flags=cv2.SOLVEPNP_ITERATIVE,
     )
-
     if not success:
         return 0.0, 0.0, 0.0
 
-    rotation_matrix, _ = cv2.Rodrigues(rotation_vector)
-    proj_matrix = np.hstack((rotation_matrix, translation_vector))
-    euler_angles = cv2.decomposeProjectionMatrix(proj_matrix)[6]
-
-    pitch = float(euler_angles[0][0])
-    yaw = float(euler_angles[1][0])
-    roll = float(euler_angles[2][0])
-
+    rot = cv2.Rodrigues(rotation_vector)[0] @ _FACE_TO_CAMERA
+    pitch = -float(np.degrees(np.arctan2(rot[2, 1], rot[2, 2])))
+    yaw = float(np.degrees(np.arcsin(np.clip(-rot[2, 0], -1.0, 1.0))))
+    roll = float(np.degrees(np.arctan2(rot[1, 0], rot[0, 0])))
     return pitch, yaw, roll
 
 
@@ -233,8 +243,11 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
         face_mesh = None
         face_detection = None
         if has_solutions:
+            # Frames are 0.4 s apart and split across workers, so each worker
+            # sees a frame every ~1.2 s. Tracking from the previous frame then
+            # distorts the landmarks and reads as head movement.
             face_mesh = mp.solutions.face_mesh.FaceMesh(
-                static_image_mode=False,
+                static_image_mode=True,
                 max_num_faces=1,
                 refine_landmarks=False,  # head pose needs only the base 468 landmarks
                 min_detection_confidence=0.5,
@@ -570,21 +583,28 @@ def analyze_eye_contact_and_head_pose_sync(video_path: Path, progress_cb=None) -
     # every frame past the absolute cutoffs, so an entire session reads as
     # "looking away" (observed: 0-7% eye contact across ~90 stored sessions).
     # When enabled, head pose is measured as deviation from the speaker's own
-    # median pose for this session instead of absolute angles. records and
-    # head_pose are appended 1:1 per analyzed frame, so index pairing holds.
+    # median pose for this session instead of absolute angles.
     baseline = None
-    if settings.EYE_CONTACT_BASELINE_RELATIVE and head_pose_list:
-        med_pitch = float(np.median([p for _, p, _, _ in head_pose_list]))
-        med_yaw = float(np.median([y for _, _, y, _ in head_pose_list]))
+    # Real head angles only. Frames where just a face box was found keep the
+    # category they were given: a position in the frame is not an angle.
+    pose_samples = landmark_pose_list or head_pose_list
+    if settings.EYE_CONTACT_BASELINE_RELATIVE and pose_samples:
+        med_pitch = float(np.median([p for _, p, _, _ in pose_samples]))
+        med_yaw = float(np.median([y for _, _, y, _ in pose_samples]))
         baseline = {"pitch": med_pitch, "yaw": med_yaw}
         logger.info(
             f"Eye-contact baseline calibration: median pitch={med_pitch:.2f} deg, yaw={med_yaw:.2f} deg "
-            f"over {len(head_pose_list)} pose samples."
+            f"over {len(pose_samples)} pose samples."
         )
+        pose_at = {ts: (pitch, yaw) for ts, pitch, yaw, _roll in pose_samples}
         recalibrated: List[Tuple[float, str]] = []
         yaw_tol = settings.EYE_CONTACT_YAW_TOLERANCE_DEG
         pitch_tol = settings.EYE_CONTACT_PITCH_DOWN_TOLERANCE_DEG
-        for (ts, _old_cat), (_ts2, pitch, yaw, _roll) in zip(frame_records, head_pose_list):
+        for ts, old_cat in frame_records:
+            if ts not in pose_at:
+                recalibrated.append((ts, old_cat))
+                continue
+            pitch, yaw = pose_at[ts]
             d_yaw = yaw - baseline["yaw"]
             d_pitch = pitch - baseline["pitch"]
             if d_pitch < -pitch_tol:
