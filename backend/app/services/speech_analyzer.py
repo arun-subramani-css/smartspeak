@@ -496,133 +496,75 @@ def are_cyclic_rotations(
     return any(t1[r:] + t1[:r] == t2 for r in range(len(t1)))
 
 
+# Longest phrase checked for an immediate repeat, in words.
+MAX_REPEAT_PHRASE_WORDS = 12
+# Said twice on purpose ("very very good") or by grammar ("I know that that
+# works"). Three in a row still counts.
+DELIBERATE_DOUBLES = {"very", "really", "many", "much", "had", "that"}
+
+
 def detect_repetitions(words: List[WordTimestamp]) -> List[RepetitionItem]:
     """
-    Detects repetitions: single words and repeated phrases (1-8 words).
+    Detects stumbles: a word or phrase (1-12 words) said again straight away.
 
-    Collapses consecutive runs of identical repeats (e.g., Whisper hallucinating 27
-    copies of a phrase) into ONE RepetitionItem with {phrase, count, timestamp, end}.
+    Only "um"/"uh" may sit between the copies ("the people, uh, the people").
+    A phrase that comes back after other words is ordinary speech or a
+    rhetorical device ("without any motivation, without any effort") and is
+    not a repetition.
+
+    Runs of identical copies (e.g. Whisper hallucinating 27 copies of a
+    phrase) collapse into ONE RepetitionItem {phrase, count, timestamp, end}.
     Cyclic rotations of the same phrase never produce separate events.
-    Genuine 2x repeats still yield one event with count 2.
     """
-    if len(words) < 2:
-        return []
+    hesitations = {clean_text(f) for f in settings.ALWAYS_FILLER}
+    # Hesitations are already counted as fillers; skip over them here.
+    spoken = [(clean_text(w.word), w) for w in words]
+    spoken = [(token, w) for token, w in spoken if token not in hesitations]
+    tokens = [token for token, _ in spoken]
+    n = len(tokens)
 
-    cleaned_words = [clean_text(w.word) for w in words]
-    n = len(cleaned_words)
-
-    # 1. Detect consecutive runs of repeated phrases (lengths 1 to 8 words)
     candidate_runs: List[Dict[str, Any]] = []
     for i in range(n - 1):
-        for phrase_length in range(1, 9):
-            if i + 2 * phrase_length > n:
-                continue
-            phrase_tokens = tuple(cleaned_words[i : i + phrase_length])
+        for phrase_length in range(1, min(MAX_REPEAT_PHRASE_WORDS, (n - i) // 2) + 1):
+            phrase_tokens = tuple(tokens[i : i + phrase_length])
             if not all(phrase_tokens):
-                continue
+                break
 
             k = 1
-            while (i + (k + 1) * phrase_length <= n and
-                   tuple(cleaned_words[i + k * phrase_length : i + (k + 1) * phrase_length]) == phrase_tokens):
+            while tuple(tokens[i + k * phrase_length : i + (k + 1) * phrase_length]) == phrase_tokens:
                 k += 1
+            if k < 2 or (k == 2 and phrase_length == 1 and phrase_tokens[0] in DELIBERATE_DOUBLES):
+                continue
 
-            if k >= 2:
-                candidate_runs.append({
-                    "start_tok": i,
-                    "end_tok": i + k * phrase_length,  # exclusive token index
-                    "phrase_tokens": phrase_tokens,
-                    "phrase": " ".join(phrase_tokens),
-                    "phrase_len": phrase_length,
-                    "count": k,
-                    "total_tokens": k * phrase_length,
-                    "start_time": round(words[i].start, 2),
-                    "end_time": round(words[i + k * phrase_length - 1].end, 2)
-                })
+            candidate_runs.append({
+                "start_tok": i,
+                "end_tok": i + k * phrase_length,  # exclusive token index
+                "phrase_tokens": phrase_tokens,
+                "phrase_len": phrase_length,
+                "count": k,
+                "total_tokens": k * phrase_length,
+            })
 
-    # Sort runs: longest total token coverage first, then smaller phrase length (minimal period), then earlier start
+    # Longest coverage first, then the smallest phrase (minimal period), then the earliest start
     candidate_runs.sort(key=lambda r: (-r["total_tokens"], r["phrase_len"], r["start_tok"]))
 
     accepted_runs: List[Dict[str, Any]] = []
-    accepted_spans: List[Tuple[int, int]] = []
-
     for r in candidate_runs:
-        span = (r["start_tok"], r["end_tok"])
-        # If token span overlaps any already accepted run, skip
-        if any(span[0] < a[1] and a[0] < span[1] for a in accepted_spans):
+        if any(r["start_tok"] < a["end_tok"] and a["start_tok"] < r["end_tok"] for a in accepted_runs):
             continue
-        # Cyclic rotations of already accepted runs must never produce separate events
         if any(are_cyclic_rotations(r["phrase_tokens"], a["phrase_tokens"]) for a in accepted_runs):
             continue
         accepted_runs.append(r)
-        accepted_spans.append(span)
 
-    # 2. Windowed phrase repetitions for non-consecutive phrase repeats (2 to 8 words within 10s)
-    windowed_candidates: List[Tuple[int, int, int]] = []  # (phrase_length, first_idx, repeat_idx)
-    for phrase_length in range(2, 9):
-        for idx in range(n - (phrase_length * 2) + 1):
-            # Skip if any token in first occurrence is already covered by accepted spans
-            if any(any(s <= k < e for s, e in accepted_spans) for k in range(idx, idx + phrase_length)):
-                continue
-
-            phrase_tokens = cleaned_words[idx : idx + phrase_length]
-            if not all(phrase_tokens):
-                continue
-
-            window_limit = words[idx].start + 10.0
-            next_idx = idx + phrase_length
-            while next_idx <= n - phrase_length and words[next_idx].start <= window_limit:
-                if cleaned_words[next_idx : next_idx + phrase_length] == phrase_tokens:
-                    # Also ensure repeat occurrence does not overlap accepted spans
-                    if not any(any(s <= k < e for s, e in accepted_spans) for k in range(next_idx, next_idx + phrase_length)):
-                        windowed_candidates.append((phrase_length, idx, next_idx))
-                    break
-                next_idx += 1
-
-    # Overlap dedup for windowed candidates: longest phrase wins
-    def _overlaps(span: Tuple[int, int]) -> bool:
-        s0, s1 = span
-        return any(s0 < o1 and o0 < s1 for (o0, o1) in accepted_spans)
-
-    windowed_repetitions: List[RepetitionItem] = []
-    for phrase_length, idx, repeat_idx in sorted(windowed_candidates, key=lambda c: (-c[0], c[1])):
-        first_span = (idx, idx + phrase_length)
-        repeat_span = (repeat_idx, repeat_idx + phrase_length)
-        if _overlaps(first_span) or _overlaps(repeat_span):
-            continue
-
-        phrase_tokens = cleaned_words[idx : idx + phrase_length]
-        if any(are_cyclic_rotations(phrase_tokens, a["phrase_tokens"]) for a in accepted_runs):
-            continue
-
-        item = RepetitionItem(
-            phrase=" ".join(phrase_tokens),
-            timestamp=round(words[idx].start, 2),
-            count=2,
-            end=round(words[repeat_idx + phrase_length - 1].end, 2)
+    result_items: List[RepetitionItem] = [
+        RepetitionItem(
+            phrase=" ".join(r["phrase_tokens"]),
+            timestamp=round(spoken[r["start_tok"]][1].start, 2),
+            count=r["count"],
+            end=round(spoken[r["end_tok"] - 1][1].end, 2),
         )
-        windowed_repetitions.append(item)
-        accepted_spans.append(first_span)
-        accepted_spans.append(repeat_span)
-        accepted_runs.append({
-            "phrase_tokens": tuple(phrase_tokens),
-            "phrase": item.phrase,
-            "start_time": item.timestamp,
-            "end_time": item.end
-        })
-
-    # Combine runs and windowed repetitions into RepetitionItem objects
-    result_items: List[RepetitionItem] = []
-    for r in accepted_runs:
-        if "count" in r:
-            result_items.append(
-                RepetitionItem(
-                    phrase=r["phrase"],
-                    timestamp=r["start_time"],
-                    count=r["count"],
-                    end=r["end_time"]
-                )
-            )
-    result_items.extend(windowed_repetitions)
+        for r in accepted_runs
+    ]
 
     # Post-processing / deduplication:
     # 1. Dedup items by (timestamp, phrase)

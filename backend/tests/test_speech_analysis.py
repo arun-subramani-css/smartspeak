@@ -245,7 +245,7 @@ def test_detect_long_pauses_threshold_boundaries():
 def test_detect_repetitions_overlapping_windows_single_event():
     """One underlying repetition must yield exactly one event, not one per
     overlapping phrase window ("the cat" + "cat sat" + "the cat sat")."""
-    words = _words(["the", "cat", "sat", "on", "the", "cat", "sat", "today"])
+    words = _words(["the", "cat", "sat", "um", "the", "cat", "sat", "today"])
     reps = detect_repetitions(words)
 
     assert len(reps) == 1, f"expected 1 deduplicated event, got {[r.phrase for r in reps]}"
@@ -261,14 +261,13 @@ def test_detect_repetitions_keeps_distinct_repetitions():
 
     phrases = [r.phrase for r in reps]
     assert phrases.count("so") == 2, "the two separate 'so so' runs are distinct events"
-    assert "i agree" in phrases
-    assert len(reps) == 3
+    assert len(reps) == 2, "'i agree' comes back after other words, so it is not a stumble"
     # Chronological order preserved.
     assert [r.timestamp for r in reps] == sorted(r.timestamp for r in reps)
 
 
 def test_detect_repetitions_longest_phrase_wins_when_overlapping():
-    words = _words(["in", "my", "opinion", "i", "think", "in", "my", "opinion", "today"])
+    words = _words(["in", "my", "opinion", "uh", "in", "my", "opinion", "today"])
     reps = detect_repetitions(words)
     # 'in my opinion' (len 3) is the informative event; 'my opinion'/'opinion i'
     # windows overlapping the same occurrences must not stack.
@@ -347,3 +346,33 @@ def test_detect_repetitions_keeps_real_2x_repeat():
     assert reps[0].count == 2
     assert reps[0].timestamp == words[0].start
     assert reps[0].end == words[3].end
+
+
+@pytest.mark.parametrize("sentence", [
+    "a paper written without any motivation without any effort",
+    "things that interest you things that inspire you",
+    "why do i have to do this why do i have to put in the time",
+    "we use machine learning and deep learning",
+    "motivation is the underlying factor and this is the key",
+    "it was very very good",
+    "i know that that works",
+])
+def test_ordinary_speech_is_not_a_repetition(sentence):
+    assert detect_repetitions(_words(sentence.split())) == []
+
+
+@pytest.mark.parametrize("sentence, phrase, count", [
+    ("we help the people the people in need", "the people", 2),
+    ("we help the people um uh the people in need", "the people", 2),
+    ("i i went home", "i", 2),
+    ("it was very very very good", "very", 3),
+    ("i am a professor at the university of america and i am a professor at the university of america and more",
+     "i am a professor at the university of america and", 2),
+])
+def test_stumbles_are_repetitions(sentence, phrase, count):
+    reps = detect_repetitions(_words(sentence.split()))
+    assert [(r.phrase, r.count) for r in reps] == [(phrase, count)]
+
+
+def test_hesitations_are_fillers_not_repetitions():
+    assert detect_repetitions(_words(["um", "um", "uh", "uh", "hello"])) == []

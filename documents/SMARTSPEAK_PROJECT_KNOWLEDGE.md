@@ -257,7 +257,8 @@ Rather than requiring an external MongoDB instance, SmartSpeak implements a 100%
    - Total words divided by active speaking duration (excluding pauses > 2.0s).
    - Sliding window WPM calculated across 15.0s windows with 5.0s step. Target conversational band: **130 – 160 WPM**.
 5. **Repetition Run Collapsing & Cyclic Rotation Deduplication:**
-   - Consecutive phrase runs (lengths 1 to 8 words) detected and collapsed into single events with exact repetition count and start/end time. Resolves 27x Whisper hallucination loops.
+   - Only stumbles count: a word or phrase (1 to 12 words) said again straight away, with nothing but "um"/"uh" in between. A phrase that comes back after other words is ordinary speech or rhetoric and is not flagged; deliberate doubles ("very very", "that that") are skipped.
+   - Consecutive phrase runs detected and collapsed into single events with exact repetition count and start/end time. Resolves 27x Whisper hallucination loops.
    - Cyclic rotations (e.g. `"a b c"` vs `"b c a"`) deduplicated to prevent phantom repetition counts.
 
 ---

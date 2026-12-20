@@ -57,9 +57,10 @@ $$\text{WPM}(k) = \text{round}\left(\frac{\sum_{i=1}^N \mathbb{I}\left(t_k \le t
 - **Source:** `fusion_engine.py:754-758`
 $$\text{Ratio}_{\text{filler}} = \frac{N_{\text{filler}}}{N_{\text{total\_words}}}$$
 
-#### 3. Repetition Detection (`speech_analyzer.py:483-581`, `detect_repetitions()`):
+#### 3. Repetition Detection (`speech_analyzer.py`, `detect_repetitions()`):
 - **Single-Word Repetitions:** Consecutive identical normalized tokens ($w_i = w_{i+1}$, e.g., *"the the"*).
-- **Phrase Repetitions:** 2-to-4 word phrases repeated within a $10.0\text{s}$ forward window.
+- **Phrase Repetitions:** phrases of up to 12 words repeated immediately; only *"um"* / *"uh"* may sit between the copies. Phrases that return after other words are not flagged.
+- **Deliberate Doubles:** *"very very"*, *"really really"*, *"many many"*, *"much much"*, *"had had"* and *"that that"* are not flagged when said exactly twice.
 - **Overlap Deduplication (Longest Phrase Wins):** Candidates are sorted descending by phrase length. If phrase span $[i, i+L)$ overlaps an already accepted repetition span, it is discarded, preventing redundant nested reports (*"the cat"* inside *"the cat sat"*).
 
 ---

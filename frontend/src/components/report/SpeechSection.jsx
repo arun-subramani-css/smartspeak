@@ -176,10 +176,10 @@ export function SpeechSection({ speechAnalysis }) {
                             <span>Repetitions</span>
                             <MetricInfoTip
                               title="Repetitions"
-                              formula="exact repeated words, and 2-4 word phrases re-occurring within a 10s window; overlapping matches deduplicated"
-                              limitation="Exact matches only — common expressions and normal grammatical repetition are not flagged."
+                              formula="the same 1-12 words twice in a row, ignoring um/uh in between; each run counts once"
+                              limitation="Counts words or phrases said again straight away, like a stumble. A phrase you come back to later is not flagged."
                             >
-                              Repeated words or phrases spoken again within a ten-second window.
+                              Words or phrases you said again straight away.
                             </MetricInfoTip>
                           </h3>
                           <span className="num metric-count">
