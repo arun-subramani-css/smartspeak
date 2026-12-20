@@ -45,6 +45,9 @@ retention scheduler.
 - **Report workspace** — the session video pinned beside the report. The SmartSpeak Index
   (verbal 40% / non-verbal 40% / confidence 20%) with its grade and a "How is this calculated?"
   breakdown rendered from the server's own numbers.
+- **Confidence score** — an estimate of how confident you come across, from eyes, voice, words
+  and body, with what helped, what lowered it and the drill to practice next. It is shown beside
+  the SmartSpeak Index and never changes it.
 - **Timecoded notes** — every flagged moment (fillers, pauses, repetitions, glances away,
   correlated speech + body cues) as a list of timecodes; click one to watch it. Suggested
   rewrites sit under the speech notes.

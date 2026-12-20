@@ -71,6 +71,7 @@ from app.models.session import (
 )
 from app.services.improvement_plan import build_tension_action, compute_improvement_plan, pick_focus_goal
 from app.services.delivery_dynamics import compute_delivery_dynamics
+from app.services.confidence_score import compute_confidence_report
 from app.services.vocal_stress import build_stress_analysis
 from app.services.rewrite_engine import generate_rewrites
 
@@ -1172,6 +1173,13 @@ def generate_fusion_report_sync(
     if tension_action:
         improvement_plan = [*improvement_plan, tension_action]
 
+    # Confidence: an estimate beside the index, never part of it.
+    confidence_report = {}
+    try:
+        confidence_report = compute_confidence_report(speech_analysis, visual_analysis, scores)
+    except Exception as exc:
+        logger.warning(f"Confidence score failed; continuing without it: {exc}")
+
     # AI rewrites of flagged speech segments. Purely additive and failure-safe:
     # any problem here degrades to an empty list, never a failed report.
     rewrites = []
@@ -1196,6 +1204,7 @@ def generate_fusion_report_sync(
         rewrites=rewrites,
         score_breakdown=scores.get("score_breakdown", {}),
         stress_analysis=stress_analysis,
+        confidence_report=confidence_report,
         analyzed_at=datetime.now(timezone.utc)
     )
 

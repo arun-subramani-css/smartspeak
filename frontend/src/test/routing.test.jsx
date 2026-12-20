@@ -270,7 +270,7 @@ describe('Routing — deep links and nav state', () => {
     });
     renderAt('/analysis/sess-url-driven');
     expect(await screen.findByText('deep-link.mp4')).toBeInTheDocument();
-    expect(screen.getByText(/sess-url-driven/)).toBeInTheDocument();
+    expect(screen.getByTestId('report-progress')).toBeInTheDocument();
   });
 
   it('marks the active page in the header nav with aria-current', async () => {

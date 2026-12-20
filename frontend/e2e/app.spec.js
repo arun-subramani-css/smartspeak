@@ -46,8 +46,22 @@ test('history shows progress, then opens a report', async ({ page }) => {
   await page.getByRole('button', { name: /pitch-final\.mp4/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'pitch-final.mp4' })).toBeVisible();
   await expect(page.getByText('Overall Performance Score')).toBeVisible();
-  await expect(page.locator('.score-figure')).toHaveText('81');
+  await expect(page.locator('.score-figure').first()).toHaveText('81');
   expect(errors).toEqual([]);
+});
+
+test('report shows the confidence score, why, and the drill to practice', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/analysis/s-3/report');
+  const card = page.getByTestId('confidence-card');
+  await expect(card.getByTestId('confidence-score')).toHaveText('78');
+  await expect(card.getByText('Mostly confident')).toBeVisible();
+  await expect(card.getByText(/not yet checked against audience ratings/)).toBeVisible();
+  await expect(card.getByText(/left out: body-language model/)).toBeVisible();
+  await card.getByRole('button', { name: 'How confidence is calculated' }).click();
+  await expect(card.getByRole('row', { name: /^Pace/ })).toContainText('228 WPM');
+  await card.getByRole('link', { name: 'Practice with the pace ladder' }).click();
+  await expect(page).toHaveURL(/\/practice/);
 });
 
 test('report shows timecoded notes, the timeline, vocal tension and the retention notice', async ({ page }) => {

@@ -47,7 +47,7 @@ export function ScorePanel({ fusionReport }) {
                   {[
                     { key: 'verbal', label: 'Verbal', value: fusionReport.verbal_score },
                     { key: 'non_verbal', label: 'Non-Verbal', value: fusionReport.non_verbal_score },
-                    { key: 'ml_confidence', label: 'Confidence', value: fusionReport.ml_confidence_score },
+                    { key: 'ml_confidence', label: 'Body language', value: fusionReport.ml_confidence_score },
                   ].map((comp) => {
                     const compData = componentByKey(comp.key);
                     const excluded = compData ? !compData.included : (comp.key === 'ml_confidence' && confidenceGated);

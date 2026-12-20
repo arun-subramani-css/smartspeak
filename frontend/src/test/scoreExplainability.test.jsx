@@ -255,7 +255,7 @@ describe('Score breakdown panel (How is this calculated?)', () => {
     // Badges show effective weights and the excluded state.
     expect(screen.getByText('Verbal (50%)')).toBeInTheDocument();
     expect(screen.getByText('Non-Verbal (50%)')).toBeInTheDocument();
-    expect(screen.getByText('Confidence (Excluded)')).toBeInTheDocument();
+    expect(screen.getByText('Body language (Excluded)')).toBeInTheDocument();
     expect(screen.getByText('Excluded')).toBeInTheDocument();
 
     // The approved gating message appears verbatim on the score card.

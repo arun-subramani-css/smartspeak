@@ -89,6 +89,25 @@ const fusionReport = {
   focus_goal: 'fillers',
   previous_focus_goal: 'eye_contact',
   rewrites: [],
+  confidence_report: {
+    score: 78.4, level: 'mostly_confident', estimate: true, included_in_index: false,
+    parts: [
+      { key: 'eyes', label: 'Eyes', weight: 0.3, score: 98, measures: [
+        { key: 'eye_contact', label: 'Eye contact', score: 100, value: 84, unit: '%', weight: 0.225, points_lost: 0 },
+        { key: 'head_steadiness', label: 'Head steadiness', score: 92, value: 91, unit: '%', weight: 0.075, points_lost: 0.6 }] },
+      { key: 'voice', label: 'Voice', weight: 0.25, score: 60, measures: [
+        { key: 'calm_voice', label: 'Voice tension', score: 100, value: 10, unit: '/100', weight: 0.15, points_lost: 0 },
+        { key: 'pace', label: 'Pace', score: 0, value: 228, unit: ' WPM', weight: 0.1, points_lost: 10 }] },
+      { key: 'words', label: 'Words', weight: 0.25, score: 91, measures: [
+        { key: 'fillers', label: 'Filler words', score: 88, value: 1, unit: '', weight: 0.125, points_lost: 1.5 },
+        { key: 'fluency', label: 'Long pauses and repeats', score: 95, value: 1, unit: '', weight: 0.125, points_lost: 0.6 }] },
+      { key: 'body', label: 'Body', weight: 0.2, score: 56, measures: [
+        { key: 'posture', label: 'Posture', score: 56, value: 59, unit: '%', weight: 0.2, points_lost: 8.8 }] },
+    ],
+    helped: ['eye_contact', 'calm_voice', 'fluency'], lowered: ['pace', 'posture'],
+    next_step: { measure: 'pace', text: 'Hold a steady 130 to 160 words per minute, and pause between points.', drill_id: 'pace_ladder' },
+    not_measured: ['Body-language model'],
+  },
   delivery_dynamics: {
     overall: 66.4,
     parts: [

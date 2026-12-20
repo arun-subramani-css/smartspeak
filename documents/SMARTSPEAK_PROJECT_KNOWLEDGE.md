@@ -340,6 +340,15 @@ Standard weights normalized across active components:
 - **Method:** 40 ms frames / 10 ms hop, autocorrelation pitch (75–400 Hz) on transcribed word spans, octave-error cleanup. Cues and points (linear between calm and tense): jitter 3→9% (30), shimmer 12→30% (20), pitch climb 0.5→3 st (20), narrow pitch range 2→0.8 st (15), pace swings CV 0.25→0.60 (15). Score = 100 × points / available max; levels calm < 30, moderate 30–54.9, elevated ≥ 55. Thresholds calibrated on 24 project recordings.
 - **Contract:** never part of the SmartSpeak Index, grade, focus goal or scoreboard (regression-tested). When elevated, a breathing drill is appended to the improvement plan after the focus goal is chosen.
 
+## 8f. CONFIDENCE SCORE (estimate, informational)
+
+- **Where:** `services/confidence_score.py`, stored as `fusion_report.confidence_report`, shown by `report/ConfidenceCard.jsx`. Never part of the SmartSpeak Index. Reports made before it existed do not show it.
+- **Parts:** eyes 30% (eye contact 75%, head steadiness 25%), voice 25% (vocal tension 60%, pace 40%), words 25% (fillers 50%, pauses and repeats 50%), body 20% (posture 70%, trained body model 30%).
+- **Missing data:** a measure that could not be taken is left out and the weights are rescaled; fewer than three parts gives no score.
+- **Levels:** confident from 85, mostly confident from 60, otherwise unsure. Weights and levels are judgement, not yet validated against audience ratings (the report's rating card collects those).
+- **Trained body model:** 6% of the score and never given as a reason, because it scores some upright, steady speakers near zero.
+- **Head angles:** `_estimate_head_pose_from_landmarks` returns 0/0/0 for a face looking at the camera; pitch is negative when looking down. Until December 2026 the angles sat at ±180° and wrapped, which created false head movements and wrong eye contact, and up and down were swapped. Scores from before that are not comparable.
+
 ## 8c. LIVE PRACTICE (real-time analysis)
 
 - **Transport:** WebSocket `/api/v1/live/ws` (router `live.py`). Client messages: `start`, `frame` (base64 JPEG, ~4 fps, 480 px wide, `t` seconds), `audio` (base64 pcm16le 16 kHz mono, 3 s chunks, `t0`), `stop`. Server: `ready`, `update` (after each audio chunk and ~1/s for video), `final`, `error`. Frames are dropped while one is processing; audio is queued and never dropped. Limits: 2 MB per frame, 15 s per audio chunk, 20 min per session.

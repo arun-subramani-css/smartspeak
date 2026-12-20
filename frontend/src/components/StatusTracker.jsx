@@ -17,6 +17,7 @@ import { SourceMedia } from './report/SourceMedia';
 import { DeliveryDynamics } from './report/DeliveryDynamics';
 import { TakeRating } from './report/TakeRating';
 import { LiveVsFinal } from './report/LiveVsFinal';
+import { ConfidenceCard } from './report/ConfidenceCard';
 
 // Helpers kept importable from here for existing callers and tests.
 export { rewriteFor, formatTimeMSS, groupFeedbackItems } from './report/shared';
@@ -29,8 +30,7 @@ const FUSION_RETRY_GRACE_MS = 5000;
 // served; poll for at most ~2 min (a long take on a laptop CPU needs about one).
 const REWRITE_POLL_MS = 2500;
 const MAX_REWRITE_POLLS = 48;
-// Every status before the report exists. Analysis results appear as they
-// finish, so the page must say that the score is still on its way.
+// Every status before the report exists.
 const UNFINISHED = new Set([
   'uploaded', 'processing', 'processed', 'speech_analysis_complete',
   'visual_analysis_complete', 'ready_for_fusion',
@@ -62,6 +62,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   const [visualAnalysis, setVisualAnalysis] = useState(null);
   const [fusionReport, setFusionReport] = useState(null);
   const [rewritesPending, setRewritesPending] = useState(false);
+  // Stop waiting for rewrites: the user chose to, or polling ran out.
+  const [rewritesSkipped, setRewritesSkipped] = useState(false);
+  const [watchedId, setWatchedId] = useState(null); // session seen while still being analyzed
   const [sessionMissing, setSessionMissing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -150,6 +153,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
       if (sid !== sessionRef.current) return; // stale session — drop
       if (data.session_id && data.session_id !== sid) return;
       setStatusData(data);
+      if (UNFINISHED.has(data.status)) setWatchedId(sid);
       setError(null);
       setSessionMissing(false);
 
@@ -197,18 +201,24 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
   // reads stale state and the effect can depend only on the fetcher.
   const doneRef = useRef(false);
   useEffect(() => {
+    const s = statusData;
     doneRef.current = Boolean(
       sessionMissing ||
-      (statusData && (statusData.status === 'fusion_complete' || hasFailed(statusData))) ||
-      (statusData?.has_fusion_report && fusionReport),
+      hasFailed(s) ||
+      (s && fusionReport &&
+        (!s.has_speech_analysis || speechAnalysis) &&
+        (!s.has_visual_analysis || visualAnalysis)),
     );
-  }, [statusData, fusionReport, sessionMissing]);
+  }, [statusData, fusionReport, speechAnalysis, visualAnalysis, sessionMissing]);
 
   // Background rewrites: the report arrives without them (they run off the
   // GET path), so poll while the server flags them as pending.
   useEffect(() => {
     if (!rewritesPending || !fusionReport) return undefined;
-    if (rewritePollsRef.current >= MAX_REWRITE_POLLS) return undefined;
+    if (rewritePollsRef.current >= MAX_REWRITE_POLLS) {
+      setRewritesSkipped(true);
+      return undefined;
+    }
     const timer = setTimeout(() => {
       rewritePollsRef.current += 1;
       fetchFusionReport(true);
@@ -225,6 +235,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
     setVisualAnalysis(null);
     setFusionReport(null);
     setRewritesPending(false);
+    setRewritesSkipped(false);
     setSessionMissing(false);
     setError(null);
     setLoading(true);
@@ -246,6 +257,18 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
     return () => clearInterval(interval);
   }, [sessionId, fetchStatus]);
+
+  // The report appears in one piece: while a take is being analyzed only the
+  // progress panel shows, until the score, both analyses and the AI rewrites
+  // have all arrived. Opening a finished report never waits for rewrites.
+  const unfinished = Boolean(statusData) && UNFINISHED.has(statusData.status) && !hasFailed(statusData);
+  const partsMissing = Boolean(statusData) && !hasFailed(statusData) && (
+    !fusionReport ||
+    (statusData.has_speech_analysis && !speechAnalysis) ||
+    (statusData.has_visual_analysis && !visualAnalysis)
+  );
+  const waitingForRewrites = !partsMissing && rewritesPending && !rewritesSkipped && watchedId === sessionId;
+  const preparing = !hasFailed(statusData) && (unfinished || partsMissing || waitingForRewrites);
 
   const copySessionId = () => {
     navigator.clipboard.writeText(sessionId);
@@ -340,13 +363,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
         </div>
 
         <div className="page-actions">
-          {fusionReport && onCompareWithPrevious && (
+          {fusionReport && !preparing && onCompareWithPrevious && (
             <button onClick={onCompareWithPrevious} className="btn-light" style={{ height: 40 }}>
               <GitCompare size={16} strokeWidth={1.5} />
               <span>Compare with previous</span>
             </button>
           )}
-          {fusionReport && (
+          {fusionReport && !preparing && (
             <button onClick={() => window.print()} className="btn-light" style={{ height: 40 }}>
               <Download size={16} strokeWidth={1.5} />
               <span>Download PDF</span>
@@ -361,7 +384,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
 
         <ReportVideoProvider sessionId={sessionId}>
         {/* "vs your previous session" strip (profile-scoped compare) */}
-        {fusionReport && <PreviousSessionStrip sessionId={sessionId} />}
+        {fusionReport && !preparing && <PreviousSessionStrip sessionId={sessionId} />}
 
         {/* Loading Skeleton */}
         {loading && !statusData && (
@@ -396,8 +419,8 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
         {statusData && (
           <div>
             {/* Session banner stays visible while processing; metadata only once done */}
-            {UNFINISHED.has(statusData.status) && !hasFailed(statusData) && !fusionReport && (() => {
-              const scoring = statusData.status === 'ready_for_fusion';
+            {preparing && (() => {
+              const scoring = !unfinished || statusData.status === 'ready_for_fusion';
               const stageLabels = {
                 processing: 'Extracting audio and video frames',
                 analyzing: 'Analyzing speech and body language',
@@ -411,7 +434,11 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 <div className="panel" data-testid="report-progress" style={{ padding: '16px 20px', marginBottom: 24 }}>
                   <div role="status" style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: bars.length ? 12 : 0 }}>
                     <RefreshCw size={16} strokeWidth={1.5} className="animate-spin" color="var(--text-muted)" />
-                    <span>{stageLabels[scoring ? 'fusion' : statusData.progress_stage] || 'Processing your video'}</span>
+                    <span>
+                      {waitingForRewrites
+                        ? 'Writing suggested rewrites'
+                        : stageLabels[scoring ? 'fusion' : statusData.progress_stage] || 'Processing your video'}
+                    </span>
                   </div>
                   {bars.map(({ key, label, data }) => (
                     <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
@@ -431,8 +458,13 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                     </div>
                   ))}
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                    Keep this tab open; the report appears here when it is ready.
+                    Keep this tab open; the full report appears here when everything is ready.
                   </div>
+                  {waitingForRewrites && (
+                    <button type="button" className="btn-light" onClick={() => setRewritesSkipped(true)} style={{ marginTop: 12 }}>
+                      Show the report now
+                    </button>
+                  )}
                 </div>
               );
             })()}
@@ -460,7 +492,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
               </div>
             )}
 
-            <ReportWorkspace>
+            {!preparing && <ReportWorkspace>
               <aside className="report-aside" aria-label="Session video and details">
                 <div className="aside-video"><ReportVideoPlayer /></div>
                 <div className="aside-after">
@@ -489,6 +521,9 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                 {fusionReport && (
                   <>
                     <ScorePanel fusionReport={fusionReport} />
+
+                    {/* Confidence: an estimate beside the index, never part of it. */}
+                    <ConfidenceCard report={fusionReport.confidence_report} />
 
                     {/* Live takes only: how close the live estimate came. */}
                     <LiveVsFinal
@@ -534,7 +569,7 @@ export function StatusTracker({ sessionId, onReset, onCompareWithPrevious }) {
                   </div>
                 )}
               </div>
-            </ReportWorkspace>
+            </ReportWorkspace>}
           </div>
         )}
         </ReportVideoProvider>

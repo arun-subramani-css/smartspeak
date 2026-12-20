@@ -132,8 +132,8 @@ describe('Session switch race conditions', () => {
       if (path.includes('/sess-B/status')) return Promise.resolve(jsonRes(statusFor('sess-B')));
       if (path.includes('/sess-B/fusion-report')) return Promise.resolve(jsonRes(reportFor('sess-B', 91, 'Executive')));
       if (path.includes('/video/status')) return Promise.resolve(jsonRes({ available: false }));
-      if (path.includes('/speech-analysis')) return Promise.resolve(jsonRes({ session_id: 'x', status: 'fusion_complete', speech_analysis: {} }));
-      if (path.includes('/visual-analysis')) return Promise.resolve(jsonRes({ session_id: 'x', status: 'fusion_complete', visual_analysis: {} }));
+      if (path.includes('/speech-analysis')) return Promise.resolve(jsonRes({ session_id: path.split('/')[4], status: 'fusion_complete', speech_analysis: {} }));
+      if (path.includes('/visual-analysis')) return Promise.resolve(jsonRes({ session_id: path.split('/')[4], status: 'fusion_complete', visual_analysis: {} }));
       return new Promise(() => {});
     });
     global.fetch = fetchMock;
@@ -169,6 +169,8 @@ describe('Session switch race conditions', () => {
     });
     await act(async () => {
       pending['/api/v1/sessions/sess-A/fusion-report'](reportFor('sess-A', 41, 'Competent'));
+      pending['/api/v1/sessions/sess-A/speech-analysis']({ session_id: 'sess-A', speech_analysis: {} });
+      pending['/api/v1/sessions/sess-A/visual-analysis']({ session_id: 'sess-A', visual_analysis: {} });
     });
     expect(screen.getByText('41')).toBeInTheDocument();
 
@@ -244,6 +246,42 @@ describe('Report fetch policy (A4.5/4.6)', () => {
 
     await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing but progress until the whole report, rewrites included, is ready', async () => {
+    vi.useFakeTimers();
+    const base = policyFetch([readyStatus, statusFor('s1')]);
+    let pending = true;
+    global.fetch = vi.fn((url, init) => (String(url).includes('/fusion-report')
+      ? Promise.resolve(jsonRes({ ...reportFor('s1', 75, 'Polished'), rewrites_pending: pending }))
+      : base(url, init)));
+
+    render(<StatusTracker sessionId="s1" onReset={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    // Speech and video are done, but nothing is shown on its own.
+    expect(screen.queryByLabelText('Session details')).not.toBeInTheDocument();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(screen.getByTestId('report-progress')).toHaveTextContent('Writing suggested rewrites');
+    expect(screen.queryByText('75')).not.toBeInTheDocument();
+
+    pending = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
+    expect(screen.getByText('75')).toBeInTheDocument();
+    expect(screen.getByLabelText('Session details')).toBeInTheDocument();
+  });
+
+  it('opens a finished report at once even if rewrites are still pending', async () => {
+    vi.useFakeTimers();
+    const base = policyFetch([statusFor('s1')]);
+    global.fetch = vi.fn((url, init) => (String(url).includes('/fusion-report')
+      ? Promise.resolve(jsonRes({ ...reportFor('s1', 75, 'Polished'), rewrites_pending: true }))
+      : base(url, init)));
+
+    render(<StatusTracker sessionId="s1" onReset={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.getByText('75')).toBeInTheDocument();
   });
 
   it('shows a failure, not endless progress, when one analysis failed', async () => {

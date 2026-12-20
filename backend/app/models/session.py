@@ -313,6 +313,10 @@ class FusionReportResult(BaseModel):
     # Vocal tension indicator plus corroborating non-verbal cues. Informational
     # only: never part of smartspeak_index. Empty for legacy sessions.
     stress_analysis: dict = {}
+    # How confident the speaker comes across, from eyes, voice, words and body
+    # (app/services/confidence_score.py). An estimate, never part of the index.
+    # Empty for legacy sessions or when too little could be measured.
+    confidence_report: dict = {}
     analyzed_at: datetime
 
 
