@@ -149,10 +149,30 @@ function json(route, body, status = 200) {
 /** Installs the mocked API on a Playwright page. */
 export const labelState = () => ({ ratings: [], posture: [], confidence: [], drills: [] });
 
+/** Counts the bytes the page's recorder delivers. Call before page.goto. */
+export async function trackRecording(page) {
+  await page.addInitScript(() => {
+    const Recorder = window.MediaRecorder;
+    window.MediaRecorder = class extends Recorder {
+      constructor(...args) {
+        super(...args);
+        window.e2eRecorded = 0;
+        this.addEventListener('dataavailable', (e) => { window.e2eRecorded += e.data.size; });
+      }
+    };
+  });
+}
+
+/** A loaded machine can need seconds before the recorder delivers anything. */
+export const waitForRecording = (page) =>
+  page.waitForFunction(() => window.e2eRecorded > 1000, null, { timeout: 20000 });
+
 export async function mockApi(page, { activeProfile = 'p-alice', state = labelState() } = {}) {
   if (activeProfile) {
     await page.addInitScript((id) => localStorage.setItem('smartspeak.activeProfile', id), activeProfile);
   }
+  // Web fonts come from the internet; a dropped connection must not fail a test.
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await page.route('**/api/v1/**', (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, labelState } from './mockApi.js';
+import { mockApi, labelState, trackRecording, waitForRecording } from './mockApi.js';
 
 test.use({
   launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
@@ -57,7 +57,9 @@ test('no-filler drill: live readout, finish, saved result with a first personal 
 });
 
 test('impromptu: question, prep, answer, then the full report', async ({ page }) => {
+  test.setTimeout(45000);
   const state = labelState();
+  await trackRecording(page);
   await mockApi(page, { state });
   let uploaded = false;
   await page.route('**/api/v1/upload', (route) => {
@@ -79,6 +81,7 @@ test('impromptu: question, prep, answer, then the full report', async ({ page })
   await expect(page.getByTestId('drill-figure')).toBeVisible();
   await expect.poll(() => seen.start?.drill).toEqual({ id: 'impromptu', question: 'Convince us to read your favourite book.' });
   await expect(page.getByRole('button', { name: 'Finish early' })).toBeEnabled();
+  await waitForRecording(page);
   await page.getByRole('button', { name: 'Finish early' }).click();
   await expect(page.getByTestId('drill-score')).toHaveText('74');
   expect(state.drills[0]).toMatchObject({ drill_id: 'impromptu', question: 'Convince us to read your favourite book.' });

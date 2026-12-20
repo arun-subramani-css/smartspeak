@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, labelState } from './mockApi.js';
+import { mockApi, labelState, trackRecording, waitForRecording } from './mockApi.js';
 
 // Fake camera + microphone so the live flow runs headless.
 test.use({
@@ -14,11 +14,20 @@ test('live practice streams frames and audio, shows the running score, then uplo
   const state = labelState();
   await mockApi(page, { state });
 
-  let uploaded = null;
+  await trackRecording(page);
+  // Measure the recording in the page: Chrome does not always hand a Blob's
+  // bytes to the request interceptor, so the captured body can lack the video.
+  await page.addInitScript(() => {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (body) {
+      if (body instanceof FormData && body.get('video')) window.sessionStorage.setItem('e2e.videoSize', String(body.get('video').size));
+      return send.call(this, body);
+    };
+  });
+
   let liveEstimate = null;
   await page.route('**/api/v1/upload', async (route) => {
     const body = route.request().postDataBuffer() || Buffer.alloc(0);
-    uploaded = body.length;
     // The multipart body carries the last live snapshot as a JSON field.
     const match = body.toString('latin1').match(/name="live_estimate"\r\n\r\n([^\r]*)\r\n/);
     liveEstimate = match ? JSON.parse(match[1]) : null;
@@ -64,12 +73,14 @@ test('live practice streams frames and audio, shows the running score, then uplo
 
   // Let at least one 3-second audio chunk go out.
   await expect.poll(() => seen.audio, { timeout: 8000 }).toBeGreaterThan(0);
+  await waitForRecording(page);
   await page.getByRole('button', { name: /Stop and get the full report/ }).click();
 
   await expect(page).toHaveURL(/\/analysis\/s-3/, { timeout: 15000 });
   expect(seen.frame).toBeGreaterThan(5);
   expect(seen.stop).toBe(1);
-  expect(uploaded).toBeGreaterThan(1000);
+  const videoSize = Number(await page.evaluate(() => window.sessionStorage.getItem('e2e.videoSize')));
+  expect(videoSize).toBeGreaterThan(1000);
   expect(liveEstimate).toEqual({
     smartspeak_index: 70.1, grade: 'Polished', elapsed: 4,
     metrics: { wpm: 150, fillers: 1, eye_contact: 74, posture: 90 },

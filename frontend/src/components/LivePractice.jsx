@@ -96,9 +96,13 @@ export function LivePractice({ onRecordingReady, onCancel, onCameraUnavailable }
 
   const stop = async () => {
     const { file, final } = await live.stop();
+    if (!file) {
+      live.fail('The camera recording came out empty, so there is nothing to analyze. Close other heavy programs and try again.');
+      return;
+    }
     // The last live snapshot goes along with the upload so the report can
     // compare the live estimate with the final score.
-    if (file && onRecordingReady) onRecordingReady(file, final || snapshot);
+    if (onRecordingReady) onRecordingReady(file, final || snapshot);
   };
 
   const cancel = () => {

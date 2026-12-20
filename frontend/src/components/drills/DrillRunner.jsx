@@ -264,6 +264,11 @@ export function DrillRunner({ drill, profileId, onExit, onSaved }) {
           )}
           <button type="button" className="btn-light" onClick={onExit} style={{ height: 40 }}>All drills</button>
         </div>
+        {drill.id === 'impromptu' && !outcome?.file && (
+          <p role="status" style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 12 }}>
+            The camera recording came out empty, so there is no full report for this answer.
+          </p>
+        )}
         {uploadError && <p role="alert" style={{ color: 'var(--bad)', fontSize: 14, marginTop: 8 }}>{uploadError}</p>}
       </section>
     </div>

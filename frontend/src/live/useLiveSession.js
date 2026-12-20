@@ -251,7 +251,11 @@ export function useLiveSession({ onUnavailable, filePrefix = 'live-take' } = {})
     ws.onopen = () => ws.send(JSON.stringify({ type: 'start', ...startExtras }));
   };
 
-  /** Ends the take. Resolves with the recorded file and the final snapshot. */
+  /**
+   * Ends the take. Resolves with the recorded file and the final snapshot.
+   * `file` is null when the recorder captured nothing (an overloaded computer
+   * can take seconds to start recording): an empty video must not be uploaded.
+   */
   const stop = async () => {
     const recorder = recorderRef.current;
     if (!recorder) return { file: null, final: null };
@@ -279,7 +283,7 @@ export function useLiveSession({ onUnavailable, filePrefix = 'live-take' } = {})
     const [file] = await Promise.all([fileReady, finalReady]);
     teardown();
     setPhase('done');
-    return { file, final: finalRef.current.value };
+    return { file: file.size > 0 ? file : null, final: finalRef.current.value };
   };
 
   const cancel = () => {
@@ -291,5 +295,5 @@ export function useLiveSession({ onUnavailable, filePrefix = 'live-take' } = {})
     setPhase('idle');
   };
 
-  return { videoRef, phase, error, snapshot, elapsed, start, stop, cancel };
+  return { videoRef, phase, error, snapshot, elapsed, start, stop, cancel, fail };
 }
